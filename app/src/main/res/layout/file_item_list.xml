@@ -10,20 +10,28 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/itemLayout"
     android:layout_width="match_parent"
-    android:layout_height="@dimen/two_line_list_item_height"
+    android:layout_height="wrap_content"
+    android:minHeight="68dp"
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginTop="1dp"
+    android:layout_marginBottom="1dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="6dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
     android:foreground="?selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
     <FrameLayout
         android:id="@+id/iconLayout"
-        android:layout_width="@dimen/touch_target_size"
-        android:layout_height="@dimen/touch_target_size"
-        android:layout_marginStart="@dimen/screen_edge_margin_minus_4dp"
-        android:layout_marginEnd="@dimen/content_start_from_screen_edge_margin_minus_44dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="14dp"
+        android:clipChildren="false"
         android:clipToPadding="false"
-        android:duplicateParentState="true"
-        android:padding="@dimen/touch_target_large_icon_padding">
+        android:duplicateParentState="true">
 
         <me.zhanghai.android.files.ui.DisabledAlphaImageView
             android:id="@+id/iconImage"
@@ -35,8 +43,9 @@
 
         <me.zhanghai.android.files.ui.DisabledAlphaImageView
             android:id="@+id/thumbnailImage"
-            android:layout_width="@dimen/large_icon_size"
-            android:layout_height="@dimen/large_icon_size"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="center"
             android:duplicateParentState="true"
             android:scaleType="centerCrop" />
 
@@ -45,10 +54,10 @@
             android:layout_width="@dimen/badge_size_plus_1dp"
             android:layout_height="@dimen/badge_size_plus_1dp"
             android:layout_gravity="end|bottom"
-            android:layout_marginStart="-0.5dp"
-            android:layout_marginEnd="-0.5dp"
-            android:layout_marginTop="-0.5dp"
-            android:layout_marginBottom="-0.5dp"
+            android:layout_marginStart="-2dp"
+            android:layout_marginEnd="-2dp"
+            android:layout_marginTop="-2dp"
+            android:layout_marginBottom="-2dp"
             android:duplicateParentState="true" />
 
         <me.zhanghai.android.files.ui.DisabledAlphaImageView
@@ -56,10 +65,13 @@
             android:layout_width="@dimen/badge_size"
             android:layout_height="@dimen/badge_size"
             android:layout_gravity="end|bottom"
+            android:layout_marginEnd="-2dp"
+            android:layout_marginBottom="-2dp"
             android:background="@drawable/badge_background_18dp"
             android:duplicateParentState="true" />
 
         <me.zhanghai.android.files.ui.DisabledAlphaImageView
+            android:id="@+id/checkableBadgeImage"
             android:layout_width="@dimen/badge_size"
             android:layout_height="@dimen/badge_size"
             android:layout_gravity="end|bottom"
@@ -88,12 +100,24 @@
             android:id="@+id/descriptionText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:duplicateParentState="true"
             android:ellipsize="end"
             android:maxLines="1"
             android:textAppearance="?textAppearanceListItemSecondary"
-            android:textColor="?android:textColorSecondary" />
+            android:textColor="?colorOnSurfaceVariant" />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/selectionCheckImage"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="4dp"
+        android:padding="4dp"
+        android:src="@drawable/check_icon_control_normal_24dp"
+        android:visibility="gone"
+        app:tint="?colorOnPrimary" />
 
     <!--
       ~ Cannot use android:duplicateParentState="true" because a button needs to have its own
@@ -102,11 +126,10 @@
       -->
     <me.zhanghai.android.foregroundcompat.ForegroundImageButton
         android:id="@+id/menuButton"
-        android:layout_width="@dimen/touch_target_size"
-        android:layout_height="@dimen/touch_target_size"
-        android:layout_marginStart="@dimen/content_start_from_screen_edge_margin_minus_36dp_considering_at_least_8dp"
-        android:layout_marginEnd="@dimen/screen_edge_margin_minus_12dp_at_least_8dp"
-        android:padding="@dimen/touch_target_icon_padding"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="4dp"
+        android:padding="8dp"
         android:background="@null"
         android:foreground="@drawable/selectable_item_background_oval"
         android:src="@drawable/more_vertical_icon_white_24dp"

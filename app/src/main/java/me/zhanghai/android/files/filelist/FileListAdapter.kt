@@ -5,14 +5,18 @@
 
 package me.zhanghai.android.files.filelist
 
+import android.content.res.ColorStateList
+import android.graphics.Outline
 import android.text.TextUtils
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
@@ -29,6 +33,7 @@ import me.zhanghai.android.files.databinding.FileItemListBinding
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatShort
+import me.zhanghai.android.files.file.icon
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
@@ -37,6 +42,11 @@ import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.ui.AnimatedListAdapter
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
 import me.zhanghai.android.files.ui.CheckableItemBackground
+import me.zhanghai.android.files.ui.M3eMotion
+import me.zhanghai.android.files.ui.SegmentedCardHelper
+import me.zhanghai.android.files.util.dpToDimension
+import me.zhanghai.android.files.util.dpToDimensionPixelSize
+import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.valueCompat
@@ -179,22 +189,38 @@ class FileListAdapter(
             FileViewType.GRID -> ViewHolder(FileItemGridBinding.inflate(inflater, parent, false))
         }
         return holder.apply {
-            itemLayout.apply {
-                val context = context
-                val isMaterial3Theme = context.isMaterial3Theme
-                if (viewType == FileViewType.GRID && isMaterial3Theme) {
-                    foregroundCompat =
-                        context.getDrawableCompat(R.drawable.file_item_grid_foreground_material3)
+            val context = itemLayout.context
+            val isMaterial3Theme = context.isMaterial3Theme
+            if (!isMaterial3Theme) {
+                itemLayout.apply {
+                    if (viewType == FileViewType.GRID) {
+                        foregroundCompat =
+                            context.getDrawableCompat(R.drawable.file_item_grid_foreground_material3)
+                    }
+                    background = CheckableItemBackground.create(0f, 0f, context)
                 }
-                background = if (viewType == FileViewType.GRID && isMaterial3Theme) {
-                    CheckableItemBackground.create(4f, 12f, context)
-                } else {
-                    CheckableItemBackground.create(0f, 0f, context)
+            } else if (viewType == FileViewType.LIST) {
+                checkableBadgeImage?.isVisible = false
+                selectionCheckImage?.background =
+                    SegmentedCardHelper.createSelectionCheckBackground(context)
+                thumbnailImage.apply {
+                    clipToOutline = true
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: Outline) {
+                            val radius = context.dpToDimension(12f)
+                            outline.setRoundRect(0, 0, view.width, view.height, radius)
+                        }
+                    }
+                }
+            } else {
+                // M3E Grid view
+                itemLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    val margin = context.dpToDimensionPixelSize(4)
+                    setMargins(margin, margin, margin, margin)
                 }
             }
             thumbnailOutlineView?.apply {
-                val context = context
-                if (context.isMaterial3Theme) {
+                if (isMaterial3Theme) {
                     background = context.getDrawableCompat(
                         R.drawable.file_item_grid_thumbnail_outline_material3
                     )
@@ -223,7 +249,62 @@ class FileListAdapter(
         menu.findItem(R.id.action_cut).isVisible = !hasPickOptions && !isReadOnly
         menu.findItem(R.id.action_copy).isVisible = !hasPickOptions
         val checked = file in selectedFiles
+        val wasChecked = holder.itemLayout.isChecked
         holder.itemLayout.isChecked = checked
+        val context = holder.itemLayout.context
+        if (context.isMaterial3Theme) {
+            if (viewType == FileViewType.LIST) {
+                val groupPosition = getGroupPosition(position, isDirectory)
+                SegmentedCardHelper.updateListCardBackground(
+                    holder.itemLayout, groupPosition, checked
+                )
+                SegmentedCardHelper.applyTonalBadge(
+                    holder.iconLayout, holder.iconImage, file.mimeType.icon, checked
+                )
+                holder.selectionCheckImage?.let { checkView ->
+                    if (checked) {
+                        checkView.isVisible = true
+                        if (!wasChecked && payloads.isNotEmpty()) {
+                            checkView.scaleX = 0.5f
+                            checkView.scaleY = 0.5f
+                            M3eMotion.springScale(checkView, 1f)
+                        } else {
+                            checkView.scaleX = 1f
+                            checkView.scaleY = 1f
+                        }
+                    } else {
+                        checkView.isVisible = false
+                    }
+                }
+            } else {
+                SegmentedCardHelper.updateGridCardBackground(holder.itemLayout, checked)
+            }
+            val targetScale = if (checked) 0.985f else 1f
+            if (payloads.isNotEmpty() && checked != wasChecked) {
+                M3eMotion.springScale(holder.itemLayout, targetScale)
+            } else {
+                holder.itemLayout.scaleX = targetScale
+                holder.itemLayout.scaleY = targetScale
+            }
+            holder.nameText.setTextColor(
+                context.getColorByAttr(
+                    if (checked) {
+                        com.google.android.material.R.attr.colorOnSecondaryContainer
+                    } else {
+                        com.google.android.material.R.attr.colorOnSurface
+                    }
+                )
+            )
+            holder.descriptionText?.setTextColor(
+                context.getColorByAttr(
+                    if (checked) {
+                        com.google.android.material.R.attr.colorOnSecondaryContainer
+                    } else {
+                        com.google.android.material.R.attr.colorOnSurfaceVariant
+                    }
+                )
+            )
+        }
         holder.nameText.apply {
             if (isSingleLineCompat) {
                 val nameEllipsize = nameEllipsize
@@ -240,11 +321,13 @@ class FileListAdapter(
                 if (selectedFiles.isEmpty()) {
                     listener.openFile(file)
                 } else {
+                    M3eMotion.performSegmentTickHaptic(this)
                     selectFile(file)
                 }
             }
             setOnLongClickListener {
                 if (selectedFiles.isEmpty()) {
+                    M3eMotion.performLongPressHaptic(this)
                     selectFile(file)
                 } else {
                     listener.openFile(file)
@@ -252,7 +335,10 @@ class FileListAdapter(
                 true
             }
         }
-        holder.iconLayout.setOnClickListener { selectFile(file) }
+        holder.iconLayout.setOnClickListener {
+            M3eMotion.performSegmentTickHaptic(it)
+            selectFile(file)
+        }
         val iconRes = file.mimeType.iconRes
         holder.iconImage.apply {
             isVisible = true
@@ -401,6 +487,22 @@ class FileListAdapter(
         }
     }
 
+    private fun getGroupPosition(
+        position: Int,
+        isDirectory: Boolean
+    ): SegmentedCardHelper.GroupPosition {
+        val hasPrevSameGroup = position > 0 &&
+            getItem(position - 1).attributes.isDirectory == isDirectory
+        val hasNextSameGroup = position < itemCount - 1 &&
+            getItem(position + 1).attributes.isDirectory == isDirectory
+        return when {
+            !hasPrevSameGroup && !hasNextSameGroup -> SegmentedCardHelper.GroupPosition.SINGLE
+            !hasPrevSameGroup -> SegmentedCardHelper.GroupPosition.TOP
+            !hasNextSameGroup -> SegmentedCardHelper.GroupPosition.BOTTOM
+            else -> SegmentedCardHelper.GroupPosition.MIDDLE
+        }
+    }
+
     override val isAnimationEnabled: Boolean
         get() = Settings.FILE_LIST_ANIMATION.valueCompat
 
@@ -427,6 +529,8 @@ class FileListAdapter(
         val thumbnailImage: ImageView,
         val appIconBadgeImage: ImageView,
         val badgeImage: ImageView,
+        val checkableBadgeImage: ImageView?,
+        val selectionCheckImage: ImageView?,
         val nameText: TextView,
         val descriptionText: TextView?,
         val menuButton: ImageButton
@@ -442,6 +546,8 @@ class FileListAdapter(
             binding.thumbnailImage,
             binding.appIconBadgeImage,
             binding.badgeImage,
+            binding.checkableBadgeImage,
+            binding.selectionCheckImage,
             binding.nameText,
             binding.descriptionText,
             binding.menuButton
@@ -458,6 +564,8 @@ class FileListAdapter(
             binding.thumbnailImage,
             binding.appIconBadgeImage,
             binding.badgeImage,
+            null,
+            null,
             binding.nameText,
             null,
             binding.menuButton

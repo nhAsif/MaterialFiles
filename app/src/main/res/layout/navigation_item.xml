@@ -7,9 +7,11 @@
 
 <me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/itemLayout"
     android:layout_width="match_parent"
-    android:layout_height="?listPreferredItemHeightSmall"
+    android:layout_height="wrap_content"
+    android:minHeight="?listPreferredItemHeightSmall"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
@@ -43,5 +45,17 @@
             android:duplicateParentState="true"
             android:ellipsize="end"
             android:maxLines="1" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/storageProgress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:max="1000"
+            android:visibility="gone"
+            app:indicatorTrackGapSize="4dp"
+            app:trackCornerRadius="3dp"
+            app:trackStopIndicatorSize="4dp"
+            app:trackThickness="6dp" />
     </LinearLayout>
 </me.zhanghai.android.files.ui.CheckableForegroundLinearLayout>

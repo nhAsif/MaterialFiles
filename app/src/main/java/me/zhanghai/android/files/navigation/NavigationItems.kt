@@ -101,6 +101,9 @@ private class PathStorageItem(
     override fun getSubtitle(context: Context): String? =
         storage.linuxPath?.let { getStorageSubtitle(it, context) }
 
+    override fun getStorageProgress(): Float? =
+        storage.linuxPath?.let { getStorageProgressFraction(it) }
+
     override fun onLongClick(listener: Listener): Boolean {
         listener.launchIntent(storage.createEditIntent())
         return true
@@ -157,10 +160,13 @@ private class StorageVolumeItem(
     override fun getSubtitle(context: Context): String? =
         getStorageSubtitle(storageVolume.pathCompat, context)
 
+    override fun getStorageProgress(): Float? =
+        getStorageProgressFraction(storageVolume.pathCompat)
+
     override fun getName(context: Context): String = getTitle(context)
 }
 
-private fun getStorageSubtitle(linuxPath: String, context: Context): String? {
+private fun getStorageSpace(linuxPath: String): Pair<Long, Long>? {
     var totalSpace = JavaFile.getTotalSpace(linuxPath)
     val freeSpace: Long
     when {
@@ -179,6 +185,16 @@ private fun getStorageSubtitle(linuxPath: String, context: Context): String? {
     if (totalSpace == 0L) {
         return null
     }
+    return totalSpace to freeSpace
+}
+
+private fun getStorageProgressFraction(linuxPath: String): Float? {
+    val (totalSpace, freeSpace) = getStorageSpace(linuxPath) ?: return null
+    return ((totalSpace - freeSpace).toFloat() / totalSpace).coerceIn(0f, 1f)
+}
+
+private fun getStorageSubtitle(linuxPath: String, context: Context): String? {
+    val (totalSpace, freeSpace) = getStorageSpace(linuxPath) ?: return null
     val freeSpaceString = freeSpace.asFileSize().formatHumanReadable(context)
     val totalSpaceString = totalSpace.asFileSize().formatHumanReadable(context)
     return context.getString(

@@ -988,6 +988,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun deleteFiles(files: FileItemSet) {
+        me.zhanghai.android.files.ui.M3eMotion.performConfirmHaptic(binding.recyclerView)
         FileJobService.delete(makePathListForJob(files), requireContext())
         viewModel.selectFiles(files, false)
     }
@@ -1165,6 +1166,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun pasteFiles(targetDirectory: Path) {
+        me.zhanghai.android.files.ui.M3eMotion.performConfirmHaptic(binding.recyclerView)
         val pasteState = viewModel.pasteState
         if (viewModel.pasteState.copy) {
             FileJobService.copy(

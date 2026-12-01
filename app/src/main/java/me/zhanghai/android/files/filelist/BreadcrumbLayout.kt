@@ -7,6 +7,8 @@ package me.zhanghai.android.files.filelist
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.RippleDrawable
 import android.util.AttributeSet
 import android.view.View
 import android.widget.HorizontalScrollView
@@ -15,12 +17,21 @@ import androidx.annotation.AttrRes
 import androidx.annotation.StyleRes
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.isVisible
+import com.google.android.material.shape.CornerFamily
+import com.google.android.material.shape.MaterialShapeDrawable
+import com.google.android.material.shape.ShapeAppearanceModel
 import java8.nio.file.Path
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.compat.foregroundCompat
+import me.zhanghai.android.files.compat.setTextAppearanceCompat
 import me.zhanghai.android.files.databinding.BreadcrumbItemBinding
+import me.zhanghai.android.files.util.dpToDimension
+import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.getColorByAttr
+import me.zhanghai.android.files.util.getColorStateListByAttr
 import me.zhanghai.android.files.util.getDimensionPixelSize
 import me.zhanghai.android.files.util.getResourceIdByAttr
+import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.withTheme
 
@@ -69,7 +80,12 @@ class BreadcrumbLayout : HorizontalScrollView {
     init {
         isHorizontalScrollBarEnabled = false
         itemsLayout = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        itemsLayout.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom)
+        if (context.isMaterial3Theme) {
+            val horizontalPadding = context.dpToDimensionPixelSize(16)
+            itemsLayout.setPaddingRelative(horizontalPadding, paddingTop, horizontalPadding, paddingBottom)
+        } else {
+            itemsLayout.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom)
+        }
         setPaddingRelative(0, 0, 0, 0)
         addView(itemsLayout, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
     }
@@ -157,16 +173,67 @@ class BreadcrumbLayout : HorizontalScrollView {
         for (index in data.paths.size..<itemsLayout.childCount) {
             itemsLayout.removeViewAt(0)
         }
+        val isMaterial3Theme = context.isMaterial3Theme
         for (index in itemsLayout.childCount..<data.paths.size) {
             val binding = BreadcrumbItemBinding.inflate(context.layoutInflater, itemsLayout, false)
-            val menu = PopupMenu(popupContext, binding.root)
+            val menu = PopupMenu(popupContext, binding.pillLayout)
                 .apply { inflate(R.menu.file_list_breadcrumb) }
-            binding.root.setOnLongClickListener {
+            binding.pillLayout.setOnLongClickListener {
                 menu.show()
                 true
             }
-            binding.text.setTextColor(itemColor)
-            binding.arrowImage.imageTintList = itemColor
+            if (isMaterial3Theme) {
+                binding.text.setTextAppearanceCompat(
+                    context.getResourceIdByAttr(
+                        com.google.android.material.R.attr.textAppearanceLabelLarge
+                    )
+                )
+                val pillRadius = context.dpToDimension(16f)
+                val pillShape = ShapeAppearanceModel.builder()
+                    .setAllCorners(CornerFamily.ROUNDED, pillRadius)
+                    .build()
+                val pillColors = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
+                    intArrayOf(
+                        context.getColorByAttr(
+                            com.google.android.material.R.attr.colorSecondaryContainer
+                        ),
+                        context.getColorByAttr(
+                            com.google.android.material.R.attr.colorSurfaceContainerHigh
+                        )
+                    )
+                )
+                binding.pillLayout.background = MaterialShapeDrawable(pillShape).apply {
+                    fillColor = pillColors
+                }
+                val rippleMask = MaterialShapeDrawable(pillShape).apply {
+                    fillColor = ColorStateList.valueOf(Color.WHITE)
+                }
+                val rippleColor = context.getColorStateListByAttr(
+                    androidx.appcompat.R.attr.colorControlHighlight
+                )
+                binding.pillLayout.foregroundCompat = RippleDrawable(rippleColor, null, rippleMask)
+                val pillTextColors = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
+                    intArrayOf(
+                        context.getColorByAttr(
+                            com.google.android.material.R.attr.colorOnSecondaryContainer
+                        ),
+                        context.getColorByAttr(
+                            com.google.android.material.R.attr.colorOnSurfaceVariant
+                        )
+                    )
+                )
+                binding.text.setTextColor(pillTextColors)
+                binding.arrowImage.imageTintList = ColorStateList.valueOf(
+                    context.getColorByAttr(
+                        com.google.android.material.R.attr.colorOnSurfaceVariant
+                    )
+                )
+            } else {
+                binding.text.setTextColor(itemColor)
+                binding.arrowImage.imageTintList = itemColor
+            }
             binding.root.tag = binding to menu
             itemsLayout.addView(binding.root, 0)
         }
@@ -179,9 +246,9 @@ class BreadcrumbLayout : HorizontalScrollView {
             val (binding, menu) = tag
             binding.text.text = data.nameProducers[index](binding.text.context)
             binding.arrowImage.isVisible = index != data.paths.size - 1
-            binding.root.isActivated = index == data.selectedIndex
+            binding.pillLayout.isActivated = index == data.selectedIndex
             val path = data.paths[index]
-            binding.root.setOnClickListener {
+            binding.pillLayout.setOnClickListener {
                 if (data.selectedIndex == index) {
                     scrollToSelectedItem()
                 } else {

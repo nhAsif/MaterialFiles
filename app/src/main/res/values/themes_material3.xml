@@ -16,7 +16,7 @@
 
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
-        <item name="android:colorBackground">?colorSurface</item>
+        <item name="android:colorBackground">?colorSurfaceContainerLowest</item>
         <item name="dropDownListViewStyle">@style/Widget.MaterialFiles.ListView.DropDown</item>
         <!-- https://developer.android.com/training/tv/start/start#transition-color -->
         <item name="android:windowAllowEnterTransitionOverlap">true</item>
@@ -26,11 +26,14 @@
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.MaterialFiles.Material3.SmallComponent</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.MaterialFiles.Material3.MediumComponent</item>
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.MaterialFiles.Material3.LargeComponent</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.MaterialFiles.Material3.ExtraLargeComponent</item>
+        <item name="dialogCornerRadius">28dp</item>
         <item name="textAppearanceListItem">@style/TextAppearance.MaterialFiles.Material3.ListItem</item>
         <item name="android:textAppearanceListItem">?textAppearanceListItem</item>
         <item name="textAppearanceListItemSmall">@style/TextAppearance.MaterialFiles.Material3.ListItemSmall</item>
         <item name="android:textAppearanceListItemSmall">?textAppearanceListItemSmall</item>
-        <item name="floatingActionButtonStyle">?floatingActionButtonSecondaryStyle</item>
+        <item name="textAppearanceListItemSecondary">@style/TextAppearance.MaterialFiles.Material3.ListItemSecondary</item>
+        <item name="floatingActionButtonStyle">?floatingActionButtonPrimaryStyle</item>
         <item name="materialCardViewStyle">@style/Widget.MaterialFiles.CardView</item>
         <item name="navigationViewStyle">@style/Widget.MaterialFiles.Material3.NavigationView</item>
         <item name="simpleMenuPreferenceStyle">@style/Preference.MaterialFiles.Material3.SimpleMenuPreference</item>
@@ -40,7 +43,7 @@
         <item name="toolbarStyle">@style/Widget.MaterialFiles.Material3.Toolbar</item>
         <item name="minTouchTargetSize">0dp</item>
 
-        <item name="colorAppBarSurface">?colorSurface</item>
+        <item name="colorAppBarSurface">?colorSurfaceContainer</item>
     </style>
     <style name="Theme.MaterialFiles.Material3" parent="Base.Theme.MaterialFiles.Material3" />
 

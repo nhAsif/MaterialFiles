@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import androidx.annotation.Px
 import androidx.annotation.StyleRes
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
 import androidx.recyclerview.widget.RecyclerView
@@ -31,8 +32,11 @@ import me.zhanghai.android.files.databinding.NavigationDividerItemBinding
 import me.zhanghai.android.files.databinding.NavigationItemBinding
 import me.zhanghai.android.files.ui.AutoMirrorDrawable
 import me.zhanghai.android.files.ui.SimpleAdapter
+import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.getColorStateListByAttr
+import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.layoutInflater
+import kotlin.math.roundToInt
 
 class NavigationListAdapter(
     private val listener: NavigationItem.Listener,
@@ -235,6 +239,17 @@ class NavigationListAdapter(
                 binding.iconImage.setImageDrawable(item.getIcon(binding.iconImage.context))
                 binding.titleText.text = item.getTitle(binding.titleText.context)
                 binding.subtitleText.text = item.getSubtitle(binding.subtitleText.context)
+                val context = binding.itemLayout.context
+                if (context.isMaterial3Theme) {
+                    binding.itemLayout.minimumHeight = context.dpToDimensionPixelSize(52)
+                    val progressFraction = item.getStorageProgress()
+                    binding.storageProgress.isVisible = progressFraction != null
+                    if (progressFraction != null) {
+                        binding.storageProgress.progress = (progressFraction * 1000).roundToInt()
+                    }
+                } else {
+                    binding.storageProgress.isVisible = false
+                }
             }
             ViewType.DIVIDER -> {}
         }
