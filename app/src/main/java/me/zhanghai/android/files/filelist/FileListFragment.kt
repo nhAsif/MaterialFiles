@@ -17,6 +17,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
+import android.view.DragEvent
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -45,8 +46,12 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
 import androidx.lifecycle.LifecycleOwner
+import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.leinardi.android.speeddial.SpeedDialView
 import java8.nio.file.Path
@@ -62,15 +67,21 @@ import me.zhanghai.android.files.databinding.FileListFragmentAppBarIncludeBindin
 import me.zhanghai.android.files.databinding.FileListFragmentBinding
 import me.zhanghai.android.files.databinding.FileListFragmentBottomBarIncludeBinding
 import me.zhanghai.android.files.databinding.FileListFragmentContentIncludeBinding
+import me.zhanghai.android.files.databinding.FileListFragmentEmbeddedBinding
 import me.zhanghai.android.files.databinding.FileListFragmentIncludeBinding
 import me.zhanghai.android.files.databinding.FileListFragmentSpeedDialIncludeBinding
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.file.MimeTypeIcon
 import me.zhanghai.android.files.file.asMimeTypeOrNull
 import me.zhanghai.android.files.file.extension
 import me.zhanghai.android.files.file.fileProviderUri
+import me.zhanghai.android.files.file.icon
 import me.zhanghai.android.files.file.isApk
+import me.zhanghai.android.files.file.isAudio
 import me.zhanghai.android.files.file.isImage
+import me.zhanghai.android.files.file.isSupportedArchive
+import me.zhanghai.android.files.file.isVideo
 import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
@@ -169,7 +180,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private lateinit var binding: Binding
 
-    private lateinit var navigationFragment: NavigationFragment
+    private var navigationFragment: NavigationFragment? = null
 
     private lateinit var menuBinding: MenuBinding
 
@@ -195,7 +206,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setHasOptionsMenu(true)
+        setHasOptionsMenu(!args.isEmbedded)
     }
 
     override fun onCreateView(
@@ -203,24 +214,39 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View =
-        Binding.inflate(inflater, container, false)
+        Binding.inflate(inflater, container, false, args.isEmbedded)
             .also { binding = it }
             .root
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)
 
-        if (savedInstanceState == null) {
-            navigationFragment = NavigationFragment()
-            childFragmentManager.commit { add(R.id.navigationFragment, navigationFragment) }
-        } else {
-            navigationFragment = childFragmentManager.findFragmentById(R.id.navigationFragment)
-                as NavigationFragment
+        if (!args.isEmbedded) {
+            val navFragment = if (savedInstanceState == null) {
+                NavigationFragment().also {
+                    childFragmentManager.commit { add(R.id.navigationFragment, it) }
+                }
+            } else {
+                childFragmentManager.findFragmentById(R.id.navigationFragment)
+                    as NavigationFragment
+            }
+            navFragment.listener = this
+            navigationFragment = navFragment
         }
-        navigationFragment.listener = this
         val activity = requireActivity() as AppCompatActivity
-        activity.setTitle(R.string.file_list_title)
-        activity.setSupportActionBar(binding.toolbar)
+        if (!args.isEmbedded) {
+            activity.setTitle(R.string.file_list_title)
+            activity.setSupportActionBar(binding.toolbar)
+        } else {
+            binding.toolbar.setTitle(R.string.file_list_title)
+            binding.toolbar.setNavigationOnClickListener {
+                (parentFragment as? HostListener)?.openNavigationDrawer()
+            }
+            menuBinding = MenuBinding.inflate(binding.toolbar.menu, activity.menuInflater)
+            menuBinding.viewSortItem.subMenu!!.setGroupDividerEnabledCompat(true)
+            setUpSearchView()
+            binding.toolbar.setOnMenuItemClickListener { onOptionsItemSelected(it) }
+        }
         overlayActionMode = OverlayToolbarActionMode(binding.overlayToolbar, binding.toolbar)
         bottomActionMode = PersistentBarLayoutToolbarActionMode(
             binding.persistentBarLayout, binding.bottomBarLayout, binding.bottomToolbar
@@ -244,6 +270,93 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         binding.recyclerView.layoutManager = layoutManager
         adapter = FileListAdapter(this)
         binding.recyclerView.adapter = adapter
+        binding.contentLayout.setOnDragListener { view, event ->
+            val dragData = event.localState as? FileListAdapter.DragTransferData
+                ?: return@setOnDragListener false
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    if (dragData.sourcePath != currentPath) {
+                        view.alpha = 0.75f
+                    }
+                    true
+                }
+                DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> {
+                    view.alpha = 1f
+                    true
+                }
+                DragEvent.ACTION_DROP -> {
+                    view.alpha = 1f
+                    val targetDir = currentPath
+                    if (dragData.sourcePath != targetDir && dragData.files.isNotEmpty()) {
+                        val paths = dragData.files.map { it.path }
+                        MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(R.string.drag_drop_title)
+                            .setMessage(targetDir.toString())
+                            .setPositiveButton(R.string.drag_drop_copy) { _, _ ->
+                                FileJobService.copy(paths, targetDir, requireContext())
+                            }
+                            .setNeutralButton(R.string.drag_drop_move) { _, _ ->
+                                FileJobService.move(paths, targetDir, requireContext())
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+        binding.recyclerView.setOnTouchListener { _, _ ->
+            (parentFragment as? HostListener)?.onPaneFocused(this)
+            false
+        }
+        val itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN or
+                ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
+            0
+        ) {
+            override fun isLongPressDragEnabled(): Boolean =
+                viewModel.sortOptions.by == By.CUSTOM && !viewModel.searchState.isSearching
+
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                val from = viewHolder.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                val newOrder = adapter.moveItem(from, to) ?: return false
+                viewModel.saveCustomOrder(newOrder)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
+        })
+        itemTouchHelper.attachToRecyclerView(binding.recyclerView)
+        binding.quickFilterEdit.doAfterTextChanged { text ->
+            viewModel.quickFilterQuery = text?.toString() ?: ""
+        }
+        binding.quickFilterClearButton.setOnClickListener {
+            if (binding.quickFilterEdit.text.isNotEmpty()) {
+                binding.quickFilterEdit.setText("")
+            } else {
+                viewModel.isQuickFilterVisible = false
+            }
+        }
+        binding.quickFilterChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            val checkedId = checkedIds.firstOrNull() ?: R.id.filterChipAll
+            viewModel.quickFilterCategory = when (checkedId) {
+                R.id.filterChipFolders -> FileListViewModel.QuickFilterCategory.FOLDERS
+                R.id.filterChipImages -> FileListViewModel.QuickFilterCategory.IMAGES
+                R.id.filterChipVideos -> FileListViewModel.QuickFilterCategory.VIDEOS
+                R.id.filterChipAudio -> FileListViewModel.QuickFilterCategory.AUDIO
+                R.id.filterChipDocuments -> FileListViewModel.QuickFilterCategory.DOCUMENTS
+                R.id.filterChipApks -> FileListViewModel.QuickFilterCategory.APKS
+                R.id.filterChipArchives -> FileListViewModel.QuickFilterCategory.ARCHIVES
+                else -> FileListViewModel.QuickFilterCategory.ALL
+            }
+        }
         val fastScroller = ThemedFastScroller.create(binding.recyclerView)
         binding.recyclerView.setOnApplyWindowInsetsListener(
             ScrollingViewOnApplyWindowInsetsListener(binding.recyclerView, fastScroller)
@@ -261,22 +374,24 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
 
         val viewLifecycleOwner = viewLifecycleOwner
-        addOnBackPressedCallback(
-            object : OnBackPressedCallback(false) {
-                override fun handleOnBackPressed() {
-                    viewModel.navigateUp()
-                }
-            }
-                .also { callback ->
-                    viewModel.breadcrumbLiveData.observe(viewLifecycleOwner) {
-                        callback.isEnabled = viewModel.canNavigateUpBreadcrumb
+        if (!args.isEmbedded) {
+            addOnBackPressedCallback(
+                object : OnBackPressedCallback(false) {
+                    override fun handleOnBackPressed() {
+                        viewModel.navigateUp()
                     }
                 }
-        )
-        addOnBackPressedCallback(overlayActionMode.onBackPressedCallback)
-        addOnBackPressedCallback(SpeedDialViewOnBackPressedCallback(binding.speedDialView))
-        binding.drawerLayout?.let {
-            addOnBackPressedCallback(DrawerLayoutOnBackPressedCallback(it))
+                    .also { callback ->
+                        viewModel.breadcrumbLiveData.observe(viewLifecycleOwner) {
+                            callback.isEnabled = viewModel.canNavigateUpBreadcrumb
+                        }
+                    }
+            )
+            addOnBackPressedCallback(overlayActionMode.onBackPressedCallback)
+            addOnBackPressedCallback(SpeedDialViewOnBackPressedCallback(binding.speedDialView))
+            binding.drawerLayout?.let {
+                addOnBackPressedCallback(DrawerLayoutOnBackPressedCallback(it))
+            }
         }
 
         if (!viewModel.hasTrail) {
@@ -357,6 +472,21 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
         }
         viewModel.sortOptionsLiveData.observe(viewLifecycleOwner) { onSortOptionsChanged(it) }
+        viewModel.customOrderLiveData.observe(viewLifecycleOwner) { adapter.customOrder = it }
+        viewModel.quickFilterVisibleLiveData.observe(viewLifecycleOwner) { visible ->
+            binding.quickFilterBar.isVisible = visible
+            if (!visible) {
+                viewModel.clearQuickFilter()
+                if (binding.quickFilterEdit.text.isNotEmpty()) {
+                    binding.quickFilterEdit.setText("")
+                }
+                binding.quickFilterChipGroup.check(R.id.filterChipAll)
+            } else {
+                binding.quickFilterEdit.requestFocus()
+            }
+        }
+        viewModel.quickFilterQueryLiveData.observe(viewLifecycleOwner) { updateAdapterFileList() }
+        viewModel.quickFilterCategoryLiveData.observe(viewLifecycleOwner) { updateAdapterFileList() }
         viewModel.viewSortPathSpecificLiveData.observe(viewLifecycleOwner) {
             onViewSortPathSpecificChanged(it)
         }
@@ -364,10 +494,35 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         viewModel.selectedFilesLiveData.observe(viewLifecycleOwner) { onSelectedFilesChanged(it) }
         viewModel.pasteStateLiveData.observe(viewLifecycleOwner) { onPasteStateChanged(it) }
         Settings.FILE_NAME_ELLIPSIZE.observe(viewLifecycleOwner) { onFileNameEllipsizeChanged(it) }
+        viewModel.mediaCategoryLiveData.observe(viewLifecycleOwner) { category ->
+            if (category != null) {
+                binding.toolbar.setTitle(category.titleRes)
+                binding.breadcrumbLayout.isVisible = false
+            } else {
+                binding.toolbar.setTitle(R.string.file_list_title)
+                binding.breadcrumbLayout.isVisible = true
+            }
+        }
         viewModel.fileListLiveData.observe(viewLifecycleOwner) { onFileListChanged(it) }
         Settings.FILE_LIST_SHOW_HIDDEN_FILES.observe(viewLifecycleOwner) {
             onShowHiddenFilesChanged(it)
         }
+        Settings.ICON_PACK_STYLE.observe(viewLifecycleOwner) { adapter.notifyDataSetChanged() }
+        Settings.CUSTOM_ICON_PACK_PATH.observe(viewLifecycleOwner) { adapter.notifyDataSetChanged() }
+        Settings.THEME_SKIN.observe(viewLifecycleOwner) { applyActiveSkin() }
+        Settings.CUSTOM_PALETTE.observe(viewLifecycleOwner) { applyActiveSkin() }
+    }
+
+    private fun applyActiveSkin() {
+        val activity = activity ?: return
+        me.zhanghai.android.files.theme.custom.CustomThemeHelper.applySkinOverlay(activity)
+        val palette = me.zhanghai.android.files.theme.custom.CustomThemeHelper.getActivePalette()
+            ?: return
+        binding.appBarLayout.setBackgroundColor(palette.surfaceColor)
+        binding.overlayToolbar.setBackgroundColor(palette.surfaceColor)
+        binding.recyclerView.setBackgroundColor(palette.backgroundColor)
+        binding.speedDialView.mainFabClosedBackgroundColor = palette.primaryColor
+        binding.speedDialView.mainFabOpenedBackgroundColor = palette.accentColor
     }
 
     override fun onResume() {
@@ -446,6 +601,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             android.R.id.home -> {
+                if (args.isEmbedded) {
+                    (parentFragment as? HostListener)?.openNavigationDrawer()
+                    return true
+                }
                 binding.drawerLayout?.openDrawer(GravityCompat.START)
                 if (binding.persistentDrawerLayout != null) {
                     Settings.FILE_LIST_PERSISTENT_DRAWER_OPEN.putValue(
@@ -458,8 +617,20 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 viewModel.viewType = FileViewType.LIST
                 true
             }
+            R.id.action_view_detailed_list -> {
+                viewModel.viewType = FileViewType.DETAILED_LIST
+                true
+            }
             R.id.action_view_grid -> {
                 viewModel.viewType = FileViewType.GRID
+                true
+            }
+            R.id.action_view_gallery -> {
+                viewModel.viewType = FileViewType.GALLERY
+                true
+            }
+            R.id.action_view_columns -> {
+                viewModel.viewType = FileViewType.COLUMNS
                 true
             }
             R.id.action_sort_by_name -> {
@@ -474,8 +645,16 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 viewModel.setSortBy(By.SIZE)
                 true
             }
+            R.id.action_quick_filter -> {
+                viewModel.isQuickFilterVisible = !viewModel.isQuickFilterVisible
+                true
+            }
             R.id.action_sort_by_last_modified -> {
                 viewModel.setSortBy(By.LAST_MODIFIED)
+                true
+            }
+            R.id.action_sort_by_custom -> {
+                viewModel.setSortBy(By.CUSTOM)
                 true
             }
             R.id.action_sort_order_ascending -> {
@@ -578,6 +757,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onCurrentPathChanged(path: Path) {
+        adapter.currentDirectoryPath = path
+        (parentFragment as? HostListener)?.onTabPathChanged(this, path)
         updateOverlayToolbar()
         updateBottomToolbar()
     }
@@ -654,17 +835,17 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun updateSpanCount() {
+        var widthDp = resources.configuration.screenWidthDp
+        val persistentDrawerLayout = binding.persistentDrawerLayout
+        if (persistentDrawerLayout != null &&
+            persistentDrawerLayout.isDrawerOpen(GravityCompat.START)) {
+            widthDp -= getDimensionDp(R.dimen.navigation_max_width).roundToInt()
+        }
         layoutManager.spanCount = when (viewModel.viewType) {
-            FileViewType.LIST -> 1
-            FileViewType.GRID -> {
-                var widthDp = resources.configuration.screenWidthDp
-                val persistentDrawerLayout = binding.persistentDrawerLayout
-                if (persistentDrawerLayout != null &&
-                    persistentDrawerLayout.isDrawerOpen(GravityCompat.START)) {
-                    widthDp -= getDimensionDp(R.dimen.navigation_max_width).roundToInt()
-                }
-                (widthDp / 180).coerceAtLeast(2)
-            }
+            FileViewType.LIST, FileViewType.DETAILED_LIST -> 1
+            FileViewType.GRID -> (widthDp / 180).coerceAtLeast(2)
+            FileViewType.GALLERY -> (widthDp / 150).coerceAtLeast(2)
+            FileViewType.COLUMNS -> (widthDp / 180).coerceAtLeast(2)
         }
     }
 
@@ -678,7 +859,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun updateViewSortMenuItems() {
-        if (!this::menuBinding.isInitialized) {
+        if (!this::menuBinding.isInitialized ||
+            viewModel.viewTypeLiveData.value == null ||
+            viewModel.sortOptionsLiveData.value == null ||
+            viewModel.viewSortPathSpecificLiveData.value == null) {
             return
         }
         val searchViewExpanded = viewModel.isSearchViewExpanded
@@ -689,7 +873,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val viewType = viewModel.viewType
         val checkedViewTypeItem = when (viewType) {
             FileViewType.LIST -> menuBinding.viewListItem
+            FileViewType.DETAILED_LIST -> menuBinding.viewDetailedListItem
             FileViewType.GRID -> menuBinding.viewGridItem
+            FileViewType.GALLERY -> menuBinding.viewGalleryItem
+            FileViewType.COLUMNS -> menuBinding.viewColumnsItem
         }
         checkedViewTypeItem.isChecked = true
         val sortOptions = viewModel.sortOptions
@@ -698,6 +885,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             By.TYPE -> menuBinding.sortByTypeItem
             By.SIZE -> menuBinding.sortBySizeItem
             By.LAST_MODIFIED -> menuBinding.sortByLastModifiedItem
+            By.CUSTOM -> menuBinding.sortByCustomItem
         }
         checkedSortByItem.isChecked = true
         menuBinding.sortOrderAscendingItem.isChecked = sortOptions.order == Order.ASCENDING
@@ -732,9 +920,35 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun updateAdapterFileList() {
-        var files = viewModel.fileListStateful.value ?: return
+        if (viewModel.sortOptionsLiveData.value == null) {
+            return
+        }
+        var files = viewModel.fileListLiveData.value?.value ?: return
         if (!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat) {
             files = files.filterNot { it.isHidden }
+        }
+        val quickFilterQuery = viewModel.quickFilterQuery.trim()
+        if (quickFilterQuery.isNotEmpty()) {
+            files = files.filter { it.name.contains(quickFilterQuery, ignoreCase = true) }
+        }
+        when (viewModel.quickFilterCategory) {
+            FileListViewModel.QuickFilterCategory.ALL -> {}
+            FileListViewModel.QuickFilterCategory.FOLDERS ->
+                files = files.filter { it.attributes.isDirectory }
+            FileListViewModel.QuickFilterCategory.IMAGES ->
+                files = files.filter { !it.attributes.isDirectory && it.mimeType.isImage }
+            FileListViewModel.QuickFilterCategory.VIDEOS ->
+                files = files.filter { !it.attributes.isDirectory && it.mimeType.isVideo }
+            FileListViewModel.QuickFilterCategory.AUDIO ->
+                files = files.filter { !it.attributes.isDirectory && it.mimeType.isAudio }
+            FileListViewModel.QuickFilterCategory.DOCUMENTS ->
+                files = files.filter {
+                    !it.attributes.isDirectory && it.mimeType.icon in DOCUMENT_ICONS
+                }
+            FileListViewModel.QuickFilterCategory.APKS ->
+                files = files.filter { !it.attributes.isDirectory && it.mimeType.isApk }
+            FileListViewModel.QuickFilterCategory.ARCHIVES ->
+                files = files.filter { !it.attributes.isDirectory && it.mimeType.isSupportedArchive }
         }
         adapter.replaceListAndIsSearching(files, viewModel.searchState.isSearching)
     }
@@ -1447,6 +1661,14 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override val currentPath: Path
         get() = viewModel.currentPath
 
+    override val currentMediaCategory: me.zhanghai.android.files.navigation.MediaCategory?
+        get() = viewModel.mediaCategory
+
+    override fun openMediaCategory(category: me.zhanghai.android.files.navigation.MediaCategory) {
+        collapseSearchView()
+        viewModel.openMediaCategory(category)
+    }
+
     override fun navigateToRoot(path: Path) {
         collapseSearchView()
         viewModel.resetTo(path)
@@ -1627,6 +1849,18 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             "me.zhanghai.android.files.intent.action.VIEW_DOWNLOADS"
 
         private const val IMAGE_VIEWER_ACTIVITY_PATH_LIST_SIZE_MAX = 1000
+
+        private val DOCUMENT_ICONS = setOf(
+            MimeTypeIcon.DOCUMENT,
+            MimeTypeIcon.PDF,
+            MimeTypeIcon.TEXT,
+            MimeTypeIcon.WORD,
+            MimeTypeIcon.EXCEL,
+            MimeTypeIcon.POWERPOINT,
+            MimeTypeIcon.SPREADSHEET,
+            MimeTypeIcon.PRESENTATION,
+            MimeTypeIcon.EBOOK
+        )
     }
 
     private class RequestAllFilesAccessContract : ActivityResultContract<Unit, Boolean>() {
@@ -1653,7 +1887,50 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     @Parcelize
-    class Args(val intent: Intent) : ParcelableArgs
+    class Args(val intent: Intent, val isEmbedded: Boolean = false) : ParcelableArgs
+
+    fun setDualPaneEnabled(enabled: Boolean) {
+        if (this::adapter.isInitialized) {
+            adapter.isDualPaneDragEnabled = enabled
+        }
+    }
+
+    fun setPaneActive(active: Boolean) {
+        view?.findViewById<View>(R.id.toolbar)?.alpha = if (active) 1f else 0.78f
+    }
+
+    fun navigateToExternal(path: Path, isRoot: Boolean = false) {
+        if (isRoot) navigateToRoot(path) else navigateTo(path)
+    }
+
+    fun openMediaCategoryExternal(category: me.zhanghai.android.files.navigation.MediaCategory) {
+        openMediaCategory(category)
+    }
+
+    fun handleBackPressed(): Boolean {
+        if (binding.speedDialView.isOpen) {
+            binding.speedDialView.close()
+            return true
+        }
+        if (this::overlayActionMode.isInitialized && overlayActionMode.isActive) {
+            overlayActionMode.finish()
+            return true
+        }
+        if (viewModel.isQuickFilterVisible) {
+            viewModel.isQuickFilterVisible = false
+            return true
+        }
+        if (viewModel.canNavigateUpBreadcrumb || viewModel.mediaCategory != null) {
+            return viewModel.navigateUp()
+        }
+        return false
+    }
+
+    interface HostListener {
+        fun openNavigationDrawer()
+        fun onTabPathChanged(fragment: FileListFragment, path: Path)
+        fun onPaneFocused(fragment: FileListFragment)
+    }
 
     private class Binding private constructor(
         val root: View,
@@ -1664,6 +1941,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val toolbar: Toolbar,
         val overlayToolbar: Toolbar,
         val breadcrumbLayout: BreadcrumbLayout,
+        val quickFilterBar: ViewGroup,
+        val quickFilterEdit: EditText,
+        val quickFilterClearButton: View,
+        val quickFilterChipGroup: ChipGroup,
         val contentLayout: ViewGroup,
         val progress: ProgressBar,
         val errorText: TextView,
@@ -1679,20 +1960,31 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             fun inflate(
                 inflater: LayoutInflater,
                 root: ViewGroup?,
-                attachToRoot: Boolean
+                attachToRoot: Boolean,
+                isEmbedded: Boolean = false
             ): Binding {
-                val binding = FileListFragmentBinding.inflate(inflater, root, attachToRoot)
-                val bindingRoot = binding.root
-                val includeBinding = FileListFragmentIncludeBinding.bind(bindingRoot)
+                val bindingRoot = if (isEmbedded) {
+                    FileListFragmentEmbeddedBinding.inflate(inflater, root, attachToRoot).root
+                } else {
+                    FileListFragmentBinding.inflate(inflater, root, attachToRoot).root
+                }
+                val includeBinding = if (!isEmbedded) {
+                    FileListFragmentIncludeBinding.bind(bindingRoot)
+                } else {
+                    null
+                }
                 val appBarBinding = FileListFragmentAppBarIncludeBinding.bind(bindingRoot)
                 val contentBinding = FileListFragmentContentIncludeBinding.bind(bindingRoot)
                 val bottomBarBinding = FileListFragmentBottomBarIncludeBinding.bind(bindingRoot)
                 val speedDialBinding = FileListFragmentSpeedDialIncludeBinding.bind(bindingRoot)
                 return Binding(
-                    bindingRoot, includeBinding.drawerLayout, includeBinding.persistentDrawerLayout,
-                    includeBinding.persistentBarLayout, appBarBinding.appBarLayout,
+                    bindingRoot, includeBinding?.drawerLayout, includeBinding?.persistentDrawerLayout,
+                    includeBinding?.persistentBarLayout ?: bindingRoot.findViewById(R.id.persistentBarLayout),
+                    appBarBinding.appBarLayout,
                     appBarBinding.toolbar, appBarBinding.overlayToolbar,
-                    appBarBinding.breadcrumbLayout, contentBinding.contentLayout,
+                    appBarBinding.breadcrumbLayout, appBarBinding.quickFilterBar,
+                    appBarBinding.quickFilterEdit, appBarBinding.quickFilterClearButton,
+                    appBarBinding.quickFilterChipGroup, contentBinding.contentLayout,
                     contentBinding.progress, contentBinding.errorText, contentBinding.emptyView,
                     contentBinding.swipeRefreshLayout, contentBinding.recyclerView,
                     bottomBarBinding.bottomBarLayout, bottomBarBinding.bottomToolbar,
@@ -1707,11 +1999,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val searchItem: MenuItem,
         val viewSortItem: MenuItem,
         val viewListItem: MenuItem,
+        val viewDetailedListItem: MenuItem,
         val viewGridItem: MenuItem,
+        val viewGalleryItem: MenuItem,
+        val viewColumnsItem: MenuItem,
         val sortByNameItem: MenuItem,
         val sortByTypeItem: MenuItem,
         val sortBySizeItem: MenuItem,
         val sortByLastModifiedItem: MenuItem,
+        val sortByCustomItem: MenuItem,
         val sortOrderAscendingItem: MenuItem,
         val sortDirectoriesFirstItem: MenuItem,
         val viewSortPathSpecificItem: MenuItem,
@@ -1723,11 +2019,16 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 inflater.inflate(R.menu.file_list, menu)
                 return MenuBinding(
                     menu, menu.findItem(R.id.action_search), menu.findItem(R.id.action_view_sort),
-                    menu.findItem(R.id.action_view_list), menu.findItem(R.id.action_view_grid),
+                    menu.findItem(R.id.action_view_list),
+                    menu.findItem(R.id.action_view_detailed_list),
+                    menu.findItem(R.id.action_view_grid),
+                    menu.findItem(R.id.action_view_gallery),
+                    menu.findItem(R.id.action_view_columns),
                     menu.findItem(R.id.action_sort_by_name),
                     menu.findItem(R.id.action_sort_by_type),
                     menu.findItem(R.id.action_sort_by_size),
                     menu.findItem(R.id.action_sort_by_last_modified),
+                    menu.findItem(R.id.action_sort_by_custom),
                     menu.findItem(R.id.action_sort_order_ascending),
                     menu.findItem(R.id.action_sort_directories_first),
                     menu.findItem(R.id.action_view_sort_path_specific),

@@ -34,8 +34,12 @@ abstract class NavigationItem {
 
     interface Listener {
         val currentPath: Path
+        val currentMediaCategory: MediaCategory?
+            get() = null
         fun navigateTo(path: Path)
         fun navigateToRoot(path: Path)
+        fun openMediaCategory(category: MediaCategory) {}
+        fun showCustomizeDrawer() {}
         fun launchIntent(intent: Intent)
         fun closeNavigationDrawer()
     }

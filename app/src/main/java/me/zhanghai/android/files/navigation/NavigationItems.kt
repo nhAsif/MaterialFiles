@@ -37,30 +37,45 @@ import me.zhanghai.android.files.util.supportsExternalStorageManager
 import me.zhanghai.android.files.util.valueCompat
 
 val navigationItems: List<NavigationItem?>
-    get() =
-        mutableListOf<NavigationItem?>().apply {
-            addAll(storageItems)
-            if (Environment::class.supportsExternalStorageManager()) {
-                // Starting with R, we can get read/write access to non-primary storage volumes with
-                // MANAGE_EXTERNAL_STORAGE. However before R, we only have read-only access to them
-                // and need to use the Storage Access Framework instead, so hide them in this case
-                // to avoid confusion.
-                addAll(storageVolumeItems)
+    get() {
+        val config = Settings.DRAWER_CONFIG.valueCompat
+        return mutableListOf<NavigationItem?>().apply {
+            var hasPreviousSection = false
+            for (section in config.sectionOrder) {
+                val sectionItems: List<NavigationItem> = when (section) {
+                    DrawerSection.STORAGES -> buildList {
+                        if (config.showStorages) {
+                            addAll(storageItems)
+                        }
+                        if (config.showStorageVolumes &&
+                            Environment::class.supportsExternalStorageManager()) {
+                            addAll(storageVolumeItems)
+                        }
+                        if (config.showStorages || config.showStorageVolumes) {
+                            add(AddStorageItem())
+                        }
+                    }
+                    DrawerSection.MEDIA_CATEGORIES ->
+                        if (config.showMediaCategories) mediaCategoryItems else emptyList()
+                    DrawerSection.STANDARD_DIRECTORIES ->
+                        if (config.showStandardDirectories) standardDirectoryItems else emptyList()
+                    DrawerSection.BOOKMARKS ->
+                        if (config.showBookmarks) bookmarkDirectoryItems else emptyList()
+                }
+                if (sectionItems.isNotEmpty()) {
+                    if (hasPreviousSection) {
+                        add(null)
+                    }
+                    addAll(sectionItems)
+                    hasPreviousSection = true
+                }
             }
-            add(AddStorageItem())
-            val standardDirectoryItems = standardDirectoryItems
-            if (standardDirectoryItems.isNotEmpty()) {
+            if (hasPreviousSection) {
                 add(null)
-                addAll(standardDirectoryItems)
             }
-            val bookmarkDirectoryItems = bookmarkDirectoryItems
-            if (bookmarkDirectoryItems.isNotEmpty()) {
-                add(null)
-                addAll(bookmarkDirectoryItems)
-            }
-            add(null)
             addAll(menuItems)
         }
+    }
 
 private val storageItems: List<NavigationItem>
     @Size(min = 0)
@@ -369,9 +384,33 @@ private class BookmarkDirectoryItem(
     }
 }
 
+private val mediaCategoryItems: List<NavigationItem>
+    get() = MediaCategory.entries.map { MediaCategoryItem(it) }
+
+private class MediaCategoryItem(
+    private val category: MediaCategory
+) : NavigationItem() {
+    override val id: Long
+        get() = category.id
+
+    override val iconRes: Int
+        @DrawableRes
+        get() = category.iconRes
+
+    override fun getTitle(context: Context): String = context.getString(category.titleRes)
+
+    override fun isChecked(listener: Listener): Boolean =
+        listener.currentMediaCategory == category
+
+    override fun onClick(listener: Listener) {
+        listener.openMediaCategory(category)
+        listener.closeNavigationDrawer()
+    }
+}
+
 private val menuItems: List<NavigationItem>
-    @Size(3)
     get() = listOf(
+        CustomizeDrawerMenuItem(),
         IntentMenuItem(
             R.drawable.shared_directory_icon_white_24dp, R.string.navigation_ftp_server,
             FtpServerActivity::class.createIntent()
@@ -385,6 +424,18 @@ private val menuItems: List<NavigationItem>
             AboutActivity::class.createIntent()
         )
     )
+
+private class CustomizeDrawerMenuItem : MenuItem(
+    R.drawable.edit_icon, R.string.navigation_customize_drawer
+) {
+    override val id: Long
+        get() = R.string.navigation_customize_drawer.toLong()
+
+    override fun onClick(listener: Listener) {
+        listener.showCustomizeDrawer()
+        listener.closeNavigationDrawer()
+    }
+}
 
 private abstract class MenuItem(
     @DrawableRes override val iconRes: Int,

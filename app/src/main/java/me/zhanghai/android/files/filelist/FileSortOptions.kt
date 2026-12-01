@@ -16,7 +16,7 @@ data class FileSortOptions(
     val order: Order,
     val isDirectoriesFirst: Boolean
 ) : Parcelable {
-    fun createComparator(): Comparator<FileItem> {
+    fun createComparator(customOrder: List<String> = emptyList()): Comparator<FileItem> {
         var comparator = compareBy<FileItem> {
             NAME_UNIMPORTANT_PREFIXES.any { prefix -> it.name.startsWith(prefix) }
         }.thenBy { it.nameCollationKey }
@@ -31,12 +31,17 @@ data class FileSortOptions(
             By.LAST_MODIFIED ->
                 comparator = compareBy<FileItem> { it.attributes.lastModifiedTime() }
                     .then(comparator)
+            By.CUSTOM -> {
+                val orderMap = customOrder.withIndex().associate { it.value to it.index }
+                comparator = compareBy<FileItem> { orderMap[it.name] ?: Int.MAX_VALUE }
+                    .then(comparator)
+            }
         }
         when (order) {
             Order.ASCENDING -> {}
             Order.DESCENDING -> comparator = comparator.reversedCompat()
         }
-        if (isDirectoriesFirst) {
+        if (isDirectoriesFirst && by != By.CUSTOM) {
             val isDirectoryComparator = compareBy<FileItem> { it.attributes.isDirectory }
                 .reversedCompat()
             comparator = isDirectoryComparator.then(comparator)
@@ -53,7 +58,8 @@ data class FileSortOptions(
         NAME,
         TYPE,
         SIZE,
-        LAST_MODIFIED
+        LAST_MODIFIED,
+        CUSTOM
     }
 
     enum class Order {

@@ -18,6 +18,7 @@
     <string name="pref_key_file_list_view_type">key_file_list_view_type</string>
     <string name="pref_default_value_file_list_view_type">0</string>
     <string name="pref_key_file_list_sort_options">key_file_list_sort_options</string>
+    <string name="pref_key_file_list_custom_order">key_file_list_custom_order</string>
     <string name="pref_key_create_archive_type">key_create_archive_type</string>
 
     <string name="pref_key_ftp_server_state">key_ftp_server_state</string>
@@ -36,6 +37,18 @@
     <string name="pref_key_locale">key_locale</string>
     <string name="pref_key_theme_color">key_theme_color</string>
     <string name="pref_default_value_theme_color">0</string>
+    <string name="pref_key_theme_skin">key_theme_skin</string>
+    <string name="pref_default_value_theme_skin">0</string>
+    <string name="pref_key_custom_palette">key_custom_palette</string>
+    <string name="pref_key_icon_pack_style">key_icon_pack_style</string>
+    <string name="pref_default_value_icon_pack_style">0</string>
+    <string name="pref_key_custom_icon_pack_path">key_custom_icon_pack_path</string>
+    <string name="pref_key_theme_studio">key_theme_studio</string>
+    <string name="pref_key_drawer_config">key_drawer_config</string>
+    <string name="pref_key_default_tabs">key_default_tabs</string>
+    <string name="pref_key_saved_tab_layouts">key_saved_tab_layouts</string>
+    <string name="pref_key_dual_pane_enabled">key_dual_pane_enabled</string>
+    <bool name="pref_default_value_dual_pane_enabled">false</bool>
     <string name="pref_key_material_design_3">key_material_design_3</string>
     <bool name="pref_default_value_material_design_3">false</bool>
     <string name="pref_key_night_mode">key_night_mode</string>

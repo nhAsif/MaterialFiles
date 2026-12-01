@@ -22,6 +22,11 @@
             android:dependency="@string/pref_key_material_design_3"
             android:summary="@string/settings_theme_color_summary" />
 
+        <Preference
+            android:key="@string/pref_key_theme_studio"
+            android:title="@string/settings_theme_studio_title"
+            android:summary="@string/settings_theme_studio_summary" />
+
         <SwitchPreferenceCompat
             android:key="@string/pref_key_material_design_3"
             android:title="@string/settings_material_design_3_title"

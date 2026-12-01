@@ -15,13 +15,19 @@ import me.zhanghai.android.files.compat.EnvironmentCompat2
 import me.zhanghai.android.files.filelist.FileSortOptions
 import me.zhanghai.android.files.filelist.FileViewType
 import me.zhanghai.android.files.filelist.OpenApkDefaultAction
+import me.zhanghai.android.files.filelist.TabInfo
+import me.zhanghai.android.files.filelist.TabLayoutPreset
 import me.zhanghai.android.files.navigation.BookmarkDirectory
+import me.zhanghai.android.files.navigation.DrawerConfig
 import me.zhanghai.android.files.navigation.StandardDirectorySettings
 import me.zhanghai.android.files.provider.root.RootStrategy
 import me.zhanghai.android.files.storage.FileSystemRoot
 import me.zhanghai.android.files.storage.PrimaryStorageVolume
 import me.zhanghai.android.files.storage.Storage
+import me.zhanghai.android.files.theme.custom.CustomPalette
+import me.zhanghai.android.files.theme.custom.IconPackStyle
 import me.zhanghai.android.files.theme.custom.ThemeColor
+import me.zhanghai.android.files.theme.custom.ThemeSkin
 import me.zhanghai.android.files.theme.night.NightMode
 import java.io.File
 
@@ -105,6 +111,26 @@ object Settings {
             ThemeColor::class.java
         )
 
+    val THEME_SKIN: SettingLiveData<ThemeSkin> =
+        EnumSettingLiveData(
+            R.string.pref_key_theme_skin, R.string.pref_default_value_theme_skin,
+            ThemeSkin::class.java
+        )
+
+    val CUSTOM_PALETTE: SettingLiveData<CustomPalette> =
+        ParcelValueSettingLiveData(R.string.pref_key_custom_palette, CustomPalette())
+
+    val ICON_PACK_STYLE: SettingLiveData<IconPackStyle> =
+        EnumSettingLiveData(
+            R.string.pref_key_icon_pack_style, R.string.pref_default_value_icon_pack_style,
+            IconPackStyle::class.java
+        )
+
+    val CUSTOM_ICON_PACK_PATH: SettingLiveData<String> =
+        StringSettingLiveData(
+            R.string.pref_key_custom_icon_pack_path, R.string.pref_default_value_empty
+        )
+
     val MATERIAL_DESIGN_3: SettingLiveData<Boolean> =
         BooleanSettingLiveData(
             R.string.pref_key_material_design_3, R.bool.pref_default_value_material_design_3
@@ -134,6 +160,20 @@ object Settings {
 
     val STANDARD_DIRECTORY_SETTINGS: SettingLiveData<List<StandardDirectorySettings>> =
         ParcelValueSettingLiveData(R.string.pref_key_standard_directory_settings, emptyList())
+
+    val DRAWER_CONFIG: SettingLiveData<DrawerConfig> =
+        ParcelValueSettingLiveData(R.string.pref_key_drawer_config, DrawerConfig())
+
+    val DEFAULT_TABS: SettingLiveData<List<TabInfo>> =
+        ParcelValueSettingLiveData(R.string.pref_key_default_tabs, emptyList())
+
+    val SAVED_TAB_LAYOUTS: SettingLiveData<List<TabLayoutPreset>> =
+        ParcelValueSettingLiveData(R.string.pref_key_saved_tab_layouts, emptyList())
+
+    val DUAL_PANE_ENABLED: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(
+            R.string.pref_key_dual_pane_enabled, R.bool.pref_default_value_dual_pane_enabled
+        )
 
     val BOOKMARK_DIRECTORIES: SettingLiveData<List<BookmarkDirectory>> =
         ParcelValueSettingLiveData(

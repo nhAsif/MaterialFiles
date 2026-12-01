@@ -41,6 +41,12 @@ abstract class AppActivity : AppCompatActivity() {
         }
 
         super.onCreate(savedInstanceState)
+        CustomThemeHelper.applySkinOverlay(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        CustomThemeHelper.applySkinOverlay(this)
     }
 
     override fun onSupportNavigateUp(): Boolean {

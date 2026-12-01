@@ -25,4 +25,9 @@ object PathSettings {
         ParcelValueSettingLiveData(
             NAME_SUFFIX, R.string.pref_key_file_list_sort_options, path.toString(), null
         )
+
+    fun getFileListCustomOrder(path: Path): SettingLiveData<List<String>?> =
+        ParcelValueSettingLiveData(
+            NAME_SUFFIX, R.string.pref_key_file_list_custom_order, path.toString(), null
+        )
 }

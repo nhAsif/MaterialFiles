@@ -14,8 +14,4 @@
         android:fromAlpha="0"
         android:toAlpha="1" />
 
-    <translate
-        android:duration="@android:integer/config_longAnimTime"
-        android:fromYDelta="25%"
-        android:toYDelta="0%" />
 </set>

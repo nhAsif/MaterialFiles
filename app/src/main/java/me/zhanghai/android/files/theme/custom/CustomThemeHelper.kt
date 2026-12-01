@@ -90,6 +90,37 @@ object CustomThemeHelper {
         return themeName1 == "$themeName2.Black" || themeName2 == "$themeName1.Black"
     }
 
+    fun getActivePalette(): ActivePalette? {
+        val skin = Settings.THEME_SKIN.valueCompat
+        return when (skin) {
+            ThemeSkin.DEFAULT -> null
+            ThemeSkin.CUSTOM -> {
+                val custom = Settings.CUSTOM_PALETTE.valueCompat
+                ActivePalette(
+                    custom.primaryColor,
+                    custom.accentColor,
+                    custom.surfaceColor,
+                    custom.backgroundColor
+                )
+            }
+            else -> ActivePalette(
+                skin.primaryColor!!,
+                skin.accentColor!!,
+                skin.surfaceColor!!,
+                skin.backgroundColor!!
+            )
+        }
+    }
+
+    fun applySkinOverlay(activity: Activity) {
+        val palette = getActivePalette() ?: return
+        activity.window?.apply {
+            statusBarColor = palette.surfaceColor
+            navigationBarColor = palette.backgroundColor
+            decorView.setBackgroundColor(palette.backgroundColor)
+        }
+    }
+
     interface OnThemeChangedListener {
         fun onThemeChanged(@StyleRes theme: Int)
     }

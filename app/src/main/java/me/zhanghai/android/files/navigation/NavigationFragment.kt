@@ -13,9 +13,13 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java8.nio.file.Path
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.NavigationFragmentBinding
+import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.startActivitySafe
+import me.zhanghai.android.files.util.valueCompat
 
 class NavigationFragment : Fragment(), NavigationItem.Listener {
     private lateinit var binding: NavigationFragmentBinding
@@ -60,12 +64,56 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
     override val currentPath: Path
         get() = listener.currentPath
 
+    override val currentMediaCategory: MediaCategory?
+        get() = listener.currentMediaCategory
+
     override fun navigateTo(path: Path) {
         listener.navigateTo(path)
     }
 
     override fun navigateToRoot(path: Path) {
         listener.navigateToRoot(path)
+    }
+
+    override fun openMediaCategory(category: MediaCategory) {
+        listener.openMediaCategory(category)
+    }
+
+    override fun showCustomizeDrawer() {
+        val context = requireContext()
+        val config = Settings.DRAWER_CONFIG.valueCompat
+        val labels = arrayOf(
+            context.getString(R.string.navigation_drawer_section_storages),
+            context.getString(R.string.navigation_drawer_section_volumes),
+            context.getString(R.string.navigation_drawer_section_media),
+            context.getString(R.string.navigation_drawer_section_standard),
+            context.getString(R.string.navigation_drawer_section_bookmarks)
+        )
+        val checked = booleanArrayOf(
+            config.showStorages,
+            config.showStorageVolumes,
+            config.showMediaCategories,
+            config.showStandardDirectories,
+            config.showBookmarks
+        )
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.navigation_customize_drawer)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                Settings.DRAWER_CONFIG.putValue(
+                    config.copy(
+                        showStorages = checked[0],
+                        showStorageVolumes = checked[1],
+                        showMediaCategories = checked[2],
+                        showStandardDirectories = checked[3],
+                        showBookmarks = checked[4]
+                    )
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun launchIntent(intent: Intent) {
@@ -78,8 +126,11 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
 
     interface Listener {
         val currentPath: Path
+        val currentMediaCategory: MediaCategory?
+            get() = null
         fun navigateTo(path: Path)
         fun navigateToRoot(path: Path)
+        fun openMediaCategory(category: MediaCategory) {}
         fun navigateToDefaultRoot()
         fun observeCurrentPath(owner: LifecycleOwner, observer: (Path) -> Unit)
         fun closeNavigationDrawer()

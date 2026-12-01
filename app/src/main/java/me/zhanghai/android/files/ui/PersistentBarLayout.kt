@@ -124,12 +124,17 @@ class PersistentBarLayout @JvmOverloads constructor(
                     heightSize = 300
                 }
             } else {
-                throw IllegalArgumentException(
-                    "BarLayout must be measured with MeasureSpec.EXACTLY"
-                )
+                if (widthMode == MeasureSpec.UNSPECIFIED && widthSize <= 0) {
+                    widthSize = resolveFallbackSize(isWidth = true)
+                }
+                if (heightMode == MeasureSpec.UNSPECIFIED && heightSize <= 0) {
+                    heightSize = resolveFallbackSize(isWidth = false)
+                }
             }
         }
         setMeasuredDimension(widthSize, heightSize)
+        val resolvedWidthSpec = MeasureSpec.makeMeasureSpec(widthSize, MeasureSpec.EXACTLY)
+        val resolvedHeightSpec = MeasureSpec.makeMeasureSpec(heightSize, MeasureSpec.EXACTLY)
         var hasTopBar = false
         var hasBottomBar = false
         for (child in children) {
@@ -151,11 +156,11 @@ class PersistentBarLayout @JvmOverloads constructor(
                 }
                 val childLayoutParams = child.layoutParams as LayoutParams
                 val childWidthSpec = getChildMeasureSpec(
-                    widthMeasureSpec, childLayoutParams.leftMargin + childLayoutParams.rightMargin,
+                    resolvedWidthSpec, childLayoutParams.leftMargin + childLayoutParams.rightMargin,
                     childLayoutParams.width
                 )
                 val childHeightSpec = getChildMeasureSpec(
-                    heightMeasureSpec, childLayoutParams.topMargin + childLayoutParams.bottomMargin,
+                    resolvedHeightSpec, childLayoutParams.topMargin + childLayoutParams.bottomMargin,
                     childLayoutParams.height
                 )
                 child.measure(childWidthSpec, childHeightSpec)
@@ -166,6 +171,27 @@ class PersistentBarLayout @JvmOverloads constructor(
         }
         updateContentViewsWindowInsets()
         measureContentViews()
+    }
+
+    private fun resolveFallbackSize(isWidth: Boolean): Int {
+        val ownMeasured = if (isWidth) measuredWidth else measuredHeight
+        if (ownMeasured > 0) {
+            return ownMeasured
+        }
+        var currentParent = parent
+        while (currentParent is View) {
+            val size = if (isWidth) currentParent.width else currentParent.height
+            if (size > 0) {
+                return size
+            }
+            val measured = if (isWidth) currentParent.measuredWidth else currentParent.measuredHeight
+            if (measured > 0) {
+                return measured
+            }
+            currentParent = currentParent.parent
+        }
+        val minSize = if (isWidth) suggestedMinimumWidth else suggestedMinimumHeight
+        return minSize.coerceAtLeast(300)
     }
 
     private fun measureContentViews() {

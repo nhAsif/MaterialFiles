@@ -95,3 +95,30 @@ Verify the APK signature with `apksigner`:
 bash ~/android-sdk/build-tools/37.0.0/apksigner verify --verbose \
   app/build/outputs/apk/release/app-release.apk
 ```
+
+## 6. Fast Debug Builds (Local Testing)
+
+For rapid local iteration on an `aarch64` device, avoid compiling unused ABIs and enable Gradle's build and configuration caches.
+
+1. **Configure `~/.gradle/gradle.properties`** (keeps the repository clean while applying to all builds):
+
+```properties
+org.gradle.caching=true
+org.gradle.configuration-cache=true
+org.gradle.parallel=true
+android.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2
+```
+
+2. **Build only `arm64-v8a` for `debug`:** Either keep `debug { ndk { abiFilters 'arm64-v8a' } }` in `app/build.gradle` under `buildTypes`, or pass it per command:
+
+```bash
+gradle :app:assembleDebug --offline -Pandroid.injected.build.abi=arm64-v8a
+```
+
+With `abiFilters 'arm64-v8a'` configured in `app/build.gradle` and `~/.gradle/gradle.properties` set up, run:
+
+```bash
+gradle :app:assembleDebug --offline
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Omit `--offline` when fetching new or updated dependencies, and run `gradle --stop` if stale daemons accumulate and consume memory.

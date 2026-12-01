@@ -5,8 +5,10 @@
 
 package me.zhanghai.android.files.filelist
 
+import android.content.ClipData
 import android.content.res.ColorStateList
 import android.graphics.Outline
+import android.os.Build
 import android.text.TextUtils
 import android.view.View
 import android.view.ViewGroup
@@ -28,6 +30,9 @@ import me.zhanghai.android.files.coil.AppIconPackageName
 import me.zhanghai.android.files.compat.foregroundCompat
 import me.zhanghai.android.files.compat.getDrawableCompat
 import me.zhanghai.android.files.compat.isSingleLineCompat
+import me.zhanghai.android.files.databinding.FileItemColumnBinding
+import me.zhanghai.android.files.databinding.FileItemDetailedListBinding
+import me.zhanghai.android.files.databinding.FileItemGalleryBinding
 import me.zhanghai.android.files.databinding.FileItemGridBinding
 import me.zhanghai.android.files.databinding.FileItemListBinding
 import me.zhanghai.android.files.file.FileItem
@@ -39,6 +44,8 @@ import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.isEncrypted
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.theme.custom.IconPackHelper
+import me.zhanghai.android.files.theme.custom.IconPackStyle
 import me.zhanghai.android.files.ui.AnimatedListAdapter
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
 import me.zhanghai.android.files.ui.CheckableItemBackground
@@ -67,13 +74,27 @@ class FileListAdapter(
             }
         }
 
+    var customOrder: List<String> = emptyList()
+        set(value) {
+            if (field == value) {
+                return
+            }
+            field = value
+            if (!isSearching && this::_sortOptions.isInitialized &&
+                _sortOptions.by == FileSortOptions.By.CUSTOM) {
+                val sortedList = list.sortedWith(_sortOptions.createComparator(value))
+                super.replace(sortedList, true)
+                rebuildFilePositionMap()
+            }
+        }
+
     private lateinit var _sortOptions: FileSortOptions
     var sortOptions: FileSortOptions
         get() = _sortOptions
         set(value) {
             _sortOptions = value
             if (!isSearching) {
-                val sortedList = list.sortedWith(value.createComparator())
+                val sortedList = list.sortedWith(value.createComparator(customOrder))
                 super.replace(sortedList, true)
                 rebuildFilePositionMap()
             }
@@ -84,6 +105,9 @@ class FileListAdapter(
             field = value
             notifyItemRangeChanged(0, itemCount, PAYLOAD_STATE_CHANGED)
         }
+
+    var isDualPaneDragEnabled: Boolean = false
+    var currentDirectoryPath: Path? = null
 
     private val selectedFiles = fileItemSetOf()
 
@@ -166,9 +190,27 @@ class FileListAdapter(
     fun replaceListAndIsSearching(list: List<FileItem>, isSearching: Boolean) {
         val clear = this.isSearching != isSearching
         this.isSearching = isSearching
-        val sortedList = if (!isSearching) list.sortedWith(sortOptions.createComparator()) else list
+        val sortedList = if (!isSearching) {
+            list.sortedWith(sortOptions.createComparator(customOrder))
+        } else {
+            list
+        }
         super.replace(sortedList, clear)
         rebuildFilePositionMap()
+    }
+
+    fun moveItem(fromPosition: Int, toPosition: Int): List<String>? {
+        if (fromPosition < 0 || toPosition < 0 ||
+            fromPosition >= itemCount || toPosition >= itemCount ||
+            fromPosition == toPosition) {
+            return null
+        }
+        val mutableList = list.toMutableList()
+        val item = mutableList.removeAt(fromPosition)
+        mutableList.add(toPosition, item)
+        super.replace(mutableList, true)
+        rebuildFilePositionMap()
+        return mutableList.map { it.name }
     }
 
     private fun rebuildFilePositionMap() {
@@ -181,25 +223,39 @@ class FileListAdapter(
 
     override fun getItemViewType(position: Int): Int = viewType.ordinal
 
+    private fun isListLikeViewType(viewType: FileViewType): Boolean =
+        viewType == FileViewType.LIST ||
+            viewType == FileViewType.DETAILED_LIST ||
+            viewType == FileViewType.COLUMNS
+
+    private fun isGridLikeViewType(viewType: FileViewType): Boolean =
+        viewType == FileViewType.GRID || viewType == FileViewType.GALLERY
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val viewType = FileViewType.entries[viewType]
         val inflater = parent.context.layoutInflater
         val holder = when (viewType) {
             FileViewType.LIST -> ViewHolder(FileItemListBinding.inflate(inflater, parent, false))
+            FileViewType.DETAILED_LIST ->
+                ViewHolder(FileItemDetailedListBinding.inflate(inflater, parent, false))
             FileViewType.GRID -> ViewHolder(FileItemGridBinding.inflate(inflater, parent, false))
+            FileViewType.GALLERY ->
+                ViewHolder(FileItemGalleryBinding.inflate(inflater, parent, false))
+            FileViewType.COLUMNS ->
+                ViewHolder(FileItemColumnBinding.inflate(inflater, parent, false))
         }
         return holder.apply {
             val context = itemLayout.context
             val isMaterial3Theme = context.isMaterial3Theme
             if (!isMaterial3Theme) {
                 itemLayout.apply {
-                    if (viewType == FileViewType.GRID) {
+                    if (isGridLikeViewType(viewType)) {
                         foregroundCompat =
                             context.getDrawableCompat(R.drawable.file_item_grid_foreground_material3)
                     }
                     background = CheckableItemBackground.create(0f, 0f, context)
                 }
-            } else if (viewType == FileViewType.LIST) {
+            } else if (isListLikeViewType(viewType)) {
                 checkableBadgeImage?.isVisible = false
                 selectionCheckImage?.background =
                     SegmentedCardHelper.createSelectionCheckBackground(context)
@@ -213,7 +269,7 @@ class FileListAdapter(
                     }
                 }
             } else {
-                // M3E Grid view
+                // M3E Grid / Gallery view
                 itemLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                     val margin = context.dpToDimensionPixelSize(4)
                     setMargins(margin, margin, margin, margin)
@@ -253,7 +309,7 @@ class FileListAdapter(
         holder.itemLayout.isChecked = checked
         val context = holder.itemLayout.context
         if (context.isMaterial3Theme) {
-            if (viewType == FileViewType.LIST) {
+            if (isListLikeViewType(viewType)) {
                 val groupPosition = getGroupPosition(position, isDirectory)
                 SegmentedCardHelper.updateListCardBackground(
                     holder.itemLayout, groupPosition, checked
@@ -339,10 +395,30 @@ class FileListAdapter(
             M3eMotion.performSegmentTickHaptic(it)
             selectFile(file)
         }
+        holder.iconLayout.setOnLongClickListener { view ->
+            if (!isDualPaneDragEnabled) {
+                return@setOnLongClickListener false
+            }
+            val filesToDrag = if (file in selectedFiles) selectedFiles.toList() else listOf(file)
+            val clipData = ClipData.newPlainText("files", filesToDrag.joinToString("\n") { it.name })
+            val dragData = DragTransferData(currentDirectoryPath, filesToDrag)
+            val shadow = View.DragShadowBuilder(holder.itemLayout)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                view.startDragAndDrop(clipData, shadow, dragData, 0)
+            } else {
+                @Suppress("DEPRECATION")
+                view.startDrag(clipData, shadow, dragData, 0)
+            }
+            true
+        }
         val iconRes = file.mimeType.iconRes
         holder.iconImage.apply {
             isVisible = true
-            setImageResource(iconRes)
+            if (Settings.ICON_PACK_STYLE.valueCompat != IconPackStyle.DEFAULT) {
+                IconPackHelper.applyFileIcon(this, file.mimeType.icon, imageTintList)
+            } else {
+                setImageResource(iconRes)
+            }
         }
         holder.directoryThumbnailImage?.isVisible = isDirectory
         holder.thumbnailOutlineView?.isVisible = !isDirectory
@@ -353,7 +429,11 @@ class FileListAdapter(
         holder.thumbnailIconImage?.apply {
             dispose()
             isVisible = !isDirectory
-            setImageResource(iconRes)
+            if (Settings.ICON_PACK_STYLE.valueCompat != IconPackStyle.DEFAULT) {
+                IconPackHelper.applyFileIcon(this, file.mimeType.icon, imageTintList)
+            } else {
+                setImageResource(iconRes)
+            }
             if (shouldLoadThumbnailIcon) {
                 load(path to attributes)
             }
@@ -412,6 +492,20 @@ class FileListAdapter(
             val size = attributes.fileSize.formatHumanReadable(context)
             val descriptionSeparator = context.getString(R.string.file_item_description_separator)
             listOf(lastModificationTime, size).joinToString(descriptionSeparator)
+        }
+        holder.extraDetailsText?.text = if (viewType == FileViewType.DETAILED_LIST) {
+            val context = holder.extraDetailsText!!.context
+            val descriptionSeparator = context.getString(R.string.file_item_description_separator)
+            if (isDirectory) {
+                val lastModificationTime = attributes.lastModifiedTime().toInstant()
+                    .formatShort(context)
+                listOf(file.mimeType.value, lastModificationTime).joinToString(descriptionSeparator)
+            } else {
+                val exactBytes = "${attributes.size()} B"
+                listOf(file.mimeType.value, exactBytes).joinToString(descriptionSeparator)
+            }
+        } else {
+            null
         }
         val isArchivePath = path.isArchivePath
         menu.findItem(R.id.action_copy)
@@ -484,6 +578,7 @@ class FileListAdapter(
             FileSortOptions.By.SIZE -> file.attributes.fileSize.formatHumanReadable(view.context)
             FileSortOptions.By.LAST_MODIFIED ->
                 file.attributes.lastModifiedTime().toInstant().formatShort(view.context)
+            FileSortOptions.By.CUSTOM -> file.name.take(1).uppercase(Locale.getDefault())
         }
     }
 
@@ -533,6 +628,7 @@ class FileListAdapter(
         val selectionCheckImage: ImageView?,
         val nameText: TextView,
         val descriptionText: TextView?,
+        val extraDetailsText: TextView?,
         val menuButton: ImageButton
     ) : RecyclerView.ViewHolder(root) {
         constructor(binding: FileItemListBinding) : this(
@@ -550,6 +646,26 @@ class FileListAdapter(
             binding.selectionCheckImage,
             binding.nameText,
             binding.descriptionText,
+            null,
+            binding.menuButton
+        )
+
+        constructor(binding: FileItemDetailedListBinding) : this(
+            binding.root,
+            binding.itemLayout,
+            binding.iconLayout,
+            binding.iconImage,
+            null,
+            null,
+            null,
+            binding.thumbnailImage,
+            binding.appIconBadgeImage,
+            binding.badgeImage,
+            binding.checkableBadgeImage,
+            binding.selectionCheckImage,
+            binding.nameText,
+            binding.descriptionText,
+            binding.extraDetailsText,
             binding.menuButton
         )
 
@@ -567,6 +683,45 @@ class FileListAdapter(
             null,
             null,
             binding.nameText,
+            null,
+            null,
+            binding.menuButton
+        )
+
+        constructor(binding: FileItemGalleryBinding) : this(
+            binding.root,
+            binding.itemLayout,
+            binding.iconLayout,
+            binding.iconImage,
+            binding.directoryThumbnailImage,
+            binding.thumbnailOutlineView,
+            binding.thumbnailIconImage,
+            binding.thumbnailImage,
+            binding.appIconBadgeImage,
+            binding.badgeImage,
+            null,
+            null,
+            binding.nameText,
+            null,
+            null,
+            binding.menuButton
+        )
+
+        constructor(binding: FileItemColumnBinding) : this(
+            binding.root,
+            binding.itemLayout,
+            binding.iconLayout,
+            binding.iconImage,
+            null,
+            null,
+            null,
+            binding.thumbnailImage,
+            binding.appIconBadgeImage,
+            binding.badgeImage,
+            binding.checkableBadgeImage,
+            binding.selectionCheckImage,
+            binding.nameText,
+            null,
             null,
             binding.menuButton
         )
@@ -592,4 +747,9 @@ class FileListAdapter(
         fun createShortcut(file: FileItem)
         fun showPropertiesDialog(file: FileItem)
     }
+
+    data class DragTransferData(
+        val sourcePath: Path?,
+        val files: List<FileItem>
+    )
 }

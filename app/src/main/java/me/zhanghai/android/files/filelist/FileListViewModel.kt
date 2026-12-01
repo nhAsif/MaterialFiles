@@ -30,11 +30,33 @@ class FileListViewModel : ViewModel() {
     val pendingState: Parcelable?
         get() = trailLiveData.valueCompat.pendingState
 
-    fun navigateTo(lastState: Parcelable, path: Path) = trailLiveData.navigateTo(lastState, path)
+    fun navigateTo(lastState: Parcelable, path: Path) {
+        _mediaCategoryLiveData.value = null
+        trailLiveData.navigateTo(lastState, path)
+    }
 
-    fun resetTo(path: Path) = trailLiveData.resetTo(path)
+    fun resetTo(path: Path) {
+        _mediaCategoryLiveData.value = null
+        trailLiveData.resetTo(path)
+    }
 
-    fun navigateUp(): Boolean = trailLiveData.navigateUp()
+    fun navigateUp(): Boolean {
+        if (_mediaCategoryLiveData.value != null) {
+            _mediaCategoryLiveData.value = null
+            return true
+        }
+        return trailLiveData.navigateUp()
+    }
+
+    private val _mediaCategoryLiveData = MutableLiveData<me.zhanghai.android.files.navigation.MediaCategory?>(null)
+    val mediaCategoryLiveData: LiveData<me.zhanghai.android.files.navigation.MediaCategory?> =
+        _mediaCategoryLiveData
+    val mediaCategory: me.zhanghai.android.files.navigation.MediaCategory?
+        get() = _mediaCategoryLiveData.value
+
+    fun openMediaCategory(category: me.zhanghai.android.files.navigation.MediaCategory) {
+        _mediaCategoryLiveData.value = category
+    }
 
     val currentPathLiveData = trailLiveData.map { it.currentPath }
     val currentPath: Path
@@ -62,7 +84,7 @@ class FileListViewModel : ViewModel() {
     }
 
     private val _fileListLiveData =
-        FileListSwitchMapLiveData(currentPathLiveData, _searchStateLiveData)
+        FileListSwitchMapLiveData(currentPathLiveData, _searchStateLiveData, _mediaCategoryLiveData)
     val fileListLiveData: LiveData<Stateful<List<FileItem>>>
         get() = _fileListLiveData
     val fileListStateful: Stateful<List<FileItem>>
@@ -113,7 +135,12 @@ class FileListViewModel : ViewModel() {
     val sortOptions: FileSortOptions
         get() = _sortOptionsLiveData.valueCompat
 
-    fun setSortBy(by: By) = _sortOptionsLiveData.putBy(by)
+    fun setSortBy(by: By) {
+        if (by == By.CUSTOM && !isViewSortPathSpecific) {
+            isViewSortPathSpecific = true
+        }
+        _sortOptionsLiveData.putBy(by)
+    }
 
     fun setSortOrder(order: Order) = _sortOptionsLiveData.putOrder(order)
 
@@ -129,6 +156,59 @@ class FileListViewModel : ViewModel() {
         set(value) {
             _viewSortPathSpecificLiveData.putValue(value)
         }
+
+    private val _customOrderLiveData = CustomOrderLiveData(currentPathLiveData)
+    val customOrderLiveData: LiveData<List<String>>
+        get() = _customOrderLiveData
+    val customOrder: List<String>
+        get() = _customOrderLiveData.value ?: emptyList()
+
+    fun saveCustomOrder(names: List<String>) {
+        _customOrderLiveData.putValue(names)
+    }
+
+    enum class QuickFilterCategory {
+        ALL,
+        FOLDERS,
+        IMAGES,
+        VIDEOS,
+        AUDIO,
+        DOCUMENTS,
+        APKS,
+        ARCHIVES
+    }
+
+    val quickFilterVisibleLiveData = MutableLiveData(false)
+    var isQuickFilterVisible: Boolean
+        get() = quickFilterVisibleLiveData.valueCompat
+        set(value) {
+            if (quickFilterVisibleLiveData.valueCompat != value) {
+                quickFilterVisibleLiveData.value = value
+            }
+        }
+
+    val quickFilterQueryLiveData = MutableLiveData("")
+    var quickFilterQuery: String
+        get() = quickFilterQueryLiveData.valueCompat
+        set(value) {
+            if (quickFilterQueryLiveData.valueCompat != value) {
+                quickFilterQueryLiveData.value = value
+            }
+        }
+
+    val quickFilterCategoryLiveData = MutableLiveData(QuickFilterCategory.ALL)
+    var quickFilterCategory: QuickFilterCategory
+        get() = quickFilterCategoryLiveData.valueCompat
+        set(value) {
+            if (quickFilterCategoryLiveData.valueCompat != value) {
+                quickFilterCategoryLiveData.value = value
+            }
+        }
+
+    fun clearQuickFilter() {
+        quickFilterQuery = ""
+        quickFilterCategory = QuickFilterCategory.ALL
+    }
 
     private val _pickOptionsLiveData = MutableLiveData<PickOptions?>()
     val pickOptionsLiveData: LiveData<PickOptions?>
@@ -243,13 +323,15 @@ class FileListViewModel : ViewModel() {
 
     private class FileListSwitchMapLiveData(
         private val pathLiveData: LiveData<Path>,
-        private val searchStateLiveData: LiveData<SearchState>
+        private val searchStateLiveData: LiveData<SearchState>,
+        private val mediaCategoryLiveData: LiveData<me.zhanghai.android.files.navigation.MediaCategory?>
     ) : MediatorLiveData<Stateful<List<FileItem>>>(), Closeable {
         private var liveData: CloseableLiveData<Stateful<List<FileItem>>>? = null
 
         init {
             addSource(pathLiveData) { updateSource() }
             addSource(searchStateLiveData) { updateSource() }
+            addSource(mediaCategoryLiveData) { updateSource() }
         }
 
         private fun updateSource() {
@@ -259,10 +341,11 @@ class FileListViewModel : ViewModel() {
             }
             val path = pathLiveData.valueCompat
             val searchState = searchStateLiveData.valueCompat
-            val liveData = if (searchState.isSearching) {
-                SearchFileListLiveData(path, searchState.query)
-            } else {
-                FileListLiveData(path)
+            val mediaCategory = mediaCategoryLiveData.value
+            val liveData = when {
+                searchState.isSearching -> SearchFileListLiveData(path, searchState.query)
+                mediaCategory != null -> MediaCategoryFileListLiveData(mediaCategory)
+                else -> FileListLiveData(path)
             }
             this.liveData = liveData
             addSource(liveData) { value = it }
@@ -272,6 +355,7 @@ class FileListViewModel : ViewModel() {
             when (val liveData = liveData) {
                 is FileListLiveData -> liveData.loadValue()
                 is SearchFileListLiveData -> liveData.loadValue()
+                is MediaCategoryFileListLiveData -> liveData.loadValue()
             }
         }
 
@@ -281,6 +365,26 @@ class FileListViewModel : ViewModel() {
                 it.close()
                 this.liveData = null
             }
+        }
+    }
+
+    private class CustomOrderLiveData(
+        pathLiveData: LiveData<Path>
+    ) : MediatorLiveData<List<String>>() {
+        private var pathCustomOrderLiveData: me.zhanghai.android.files.settings.SettingLiveData<List<String>?>? = null
+
+        init {
+            value = emptyList()
+            addSource(pathLiveData) { path ->
+                pathCustomOrderLiveData?.let { removeSource(it) }
+                val liveData = me.zhanghai.android.files.settings.PathSettings.getFileListCustomOrder(path)
+                pathCustomOrderLiveData = liveData
+                addSource(liveData) { value = it ?: emptyList() }
+            }
+        }
+
+        fun putValue(names: List<String>) {
+            pathCustomOrderLiveData?.putValue(names)
         }
     }
 }
