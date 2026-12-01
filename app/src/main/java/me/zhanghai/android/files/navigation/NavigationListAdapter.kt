@@ -21,6 +21,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.divider.MaterialDivider
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 import me.zhanghai.android.files.R
@@ -30,11 +31,13 @@ import me.zhanghai.android.files.compat.setTextAppearanceCompat
 import me.zhanghai.android.files.compat.use
 import me.zhanghai.android.files.databinding.NavigationDividerItemBinding
 import me.zhanghai.android.files.databinding.NavigationItemBinding
+import me.zhanghai.android.files.theme.custom.ActivePalette
+import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.ui.AutoMirrorDrawable
 import me.zhanghai.android.files.ui.SimpleAdapter
 import me.zhanghai.android.files.util.dpToDimensionPixelSize
+import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.getColorStateListByAttr
-import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.layoutInflater
 import kotlin.math.roundToInt
 
@@ -148,6 +151,16 @@ class NavigationListAdapter(
         )
     }
 
+    private var activePalette: ActivePalette? = CustomThemeHelper.getActivePalette()
+
+    fun updatePalette(palette: ActivePalette?) {
+        if (activePalette == palette) {
+            return
+        }
+        activePalette = palette
+        notifyDataSetChanged()
+    }
+
     fun notifyCheckedChanged() {
         notifyItemRangeChanged(0, itemCount, PAYLOAD_CHECKED_CHANGED)
     }
@@ -240,18 +253,63 @@ class NavigationListAdapter(
                 binding.titleText.text = item.getTitle(binding.titleText.context)
                 binding.subtitleText.text = item.getSubtitle(binding.subtitleText.context)
                 val context = binding.itemLayout.context
-                if (context.isMaterial3Theme) {
-                    binding.itemLayout.minimumHeight = context.dpToDimensionPixelSize(52)
-                    val progressFraction = item.getStorageProgress()
-                    binding.storageProgress.isVisible = progressFraction != null
-                    if (progressFraction != null) {
-                        binding.storageProgress.progress = (progressFraction * 1000).roundToInt()
-                    }
+                val palette = activePalette
+                if (palette != null) {
+                    val endRadius = context.dpToDimensionPixelSize(28).toFloat()
+                    val shapeModel = ShapeAppearanceModel.builder()
+                        .setAllCornerSizes(endRadius)
+                        .build()
+                    val pillColors = ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                        intArrayOf(palette.secondaryContainerColor, Color.TRANSPARENT)
+                    )
+                    val insetH = context.dpToDimensionPixelSize(12)
+                    val insetV = context.dpToDimensionPixelSize(2)
+                    binding.itemLayout.background = InsetDrawable(
+                        MaterialShapeDrawable(shapeModel).apply { fillColor = pillColors },
+                        insetH, insetV, insetH, insetV
+                    )
+                    val iconColors = ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                        intArrayOf(palette.folderColor, palette.onSurfaceVariantColor)
+                    )
+                    binding.iconImage.imageTintList = iconColors
+                    val titleColors = ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                        intArrayOf(palette.onSecondaryContainerColor, palette.onSurfaceColor)
+                    )
+                    binding.titleText.setTextColor(titleColors)
+                    binding.subtitleText.setTextColor(palette.onSurfaceVariantColor)
+                    binding.storageProgress.setIndicatorColor(palette.primaryColor)
+                    binding.storageProgress.trackColor = palette.surfaceContainerHighestColor
                 } else {
-                    binding.storageProgress.isVisible = false
+                    binding.itemLayout.background =
+                        viewAttributes.itemBackground?.constantState?.newDrawable()
+                    binding.iconImage.imageTintList = viewAttributes.itemIconTint
+                    binding.titleText.setTextColor(viewAttributes.itemTextColor)
+                    binding.subtitleText.setTextColor(viewAttributes.itemSubtitleTextColor)
+                    binding.storageProgress.setIndicatorColor(
+                        context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
+                    )
+                }
+                binding.itemLayout.minimumHeight = context.dpToDimensionPixelSize(52)
+                val progressFraction = item.getStorageProgress()
+                binding.storageProgress.isVisible = progressFraction != null
+                if (progressFraction != null) {
+                    binding.storageProgress.progress = (progressFraction * 1000).roundToInt()
                 }
             }
-            ViewType.DIVIDER -> {}
+            ViewType.DIVIDER -> {
+                val binding = (holder as DividerHolder).binding
+                val divider = binding.root.getChildAt(0) as? MaterialDivider
+                val palette = activePalette
+                if (divider != null) {
+                    val context = binding.root.context
+                    divider.dividerColor = palette?.dividerColor ?: context.getColorByAttr(
+                        com.google.android.material.R.attr.colorOutlineVariant
+                    )
+                }
+            }
         }
     }
 

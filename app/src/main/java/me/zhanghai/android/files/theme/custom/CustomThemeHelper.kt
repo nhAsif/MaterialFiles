@@ -8,16 +8,18 @@ package me.zhanghai.android.files.theme.custom
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import androidx.annotation.StyleRes
 import androidx.appcompat.app.AppCompatActivity
-import me.zhanghai.android.files.R
+import androidx.core.view.WindowInsetsControllerCompat
 import me.zhanghai.android.files.compat.recreateCompat
 import me.zhanghai.android.files.compat.setThemeCompat
 import me.zhanghai.android.files.compat.themeResIdCompat
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.theme.night.NightModeHelper
 import me.zhanghai.android.files.util.SimpleActivityLifecycleCallbacks
+import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.valueCompat
 
 object CustomThemeHelper {
@@ -66,16 +68,7 @@ object CustomThemeHelper {
     private fun getCustomThemeRes(@StyleRes baseThemeRes: Int, context: Context): Int {
         val resources = context.resources
         val baseThemeName = resources.getResourceName(baseThemeRes)
-        val customThemeName = if (Settings.MATERIAL_DESIGN_3.valueCompat) {
-            val defaultThemeName = resources.getResourceEntryName(R.style.Theme_MaterialFiles)
-            val material3ThemeName =
-                resources.getResourceEntryName(R.style.Theme_MaterialFiles_Material3)
-            baseThemeName.replace(defaultThemeName, material3ThemeName)
-        } else {
-            val themeColorName =
-                resources.getResourceEntryName(Settings.THEME_COLOR.valueCompat.resourceId)
-            "$baseThemeName.$themeColorName"
-        } + if (Settings.BLACK_NIGHT_MODE.valueCompat) ".Black" else ""
+        val customThemeName = baseThemeName + if (Settings.BLACK_NIGHT_MODE.valueCompat) ".Black" else ""
         return resources.getIdentifier(customThemeName, null, null)
     }
 
@@ -96,28 +89,48 @@ object CustomThemeHelper {
             ThemeSkin.DEFAULT -> null
             ThemeSkin.CUSTOM -> {
                 val custom = Settings.CUSTOM_PALETTE.valueCompat
-                ActivePalette(
-                    custom.primaryColor,
-                    custom.accentColor,
-                    custom.surfaceColor,
-                    custom.backgroundColor
+                val customFolder = Settings.CUSTOM_FOLDER_COLOR.valueCompat
+                ActivePalette.fromColors(
+                    primaryColor = custom.primaryColor,
+                    accentColor = custom.accentColor,
+                    surfaceColor = custom.surfaceColor,
+                    backgroundColor = custom.backgroundColor,
+                    folderColor = if (customFolder != 0) customFolder else custom.primaryColor
                 )
             }
-            else -> ActivePalette(
-                skin.primaryColor!!,
-                skin.accentColor!!,
-                skin.surfaceColor!!,
-                skin.backgroundColor!!
+            else -> ActivePalette.fromColors(
+                primaryColor = skin.primaryColor!!,
+                accentColor = skin.accentColor!!,
+                surfaceColor = skin.surfaceColor!!,
+                backgroundColor = skin.backgroundColor!!,
+                folderColor = skin.folderColor ?: skin.primaryColor
             )
         }
     }
 
     fun applySkinOverlay(activity: Activity) {
-        val palette = getActivePalette() ?: return
-        activity.window?.apply {
-            statusBarColor = palette.surfaceColor
-            navigationBarColor = palette.backgroundColor
-            decorView.setBackgroundColor(palette.backgroundColor)
+        val window = activity.window ?: return
+        val palette = getActivePalette()
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (palette != null) {
+            window.statusBarColor = palette.surfaceColor
+            window.navigationBarColor = palette.backgroundColor
+            window.decorView.setBackgroundColor(palette.backgroundColor)
+            controller.isAppearanceLightStatusBars = !palette.isDark
+            controller.isAppearanceLightNavigationBars = !palette.isDark
+        } else {
+            val isNight = (activity as? AppCompatActivity)?.let {
+                NightModeHelper.isInNightMode(it)
+            } ?: false
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
+            window.decorView.setBackgroundColor(
+                activity.getColorByAttr(
+                    com.google.android.material.R.attr.colorSurfaceContainerLowest
+                )
+            )
+            controller.isAppearanceLightStatusBars = !isNight
+            controller.isAppearanceLightNavigationBars = !isNight
         }
     }
 

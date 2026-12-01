@@ -151,6 +151,10 @@ class FileJobService : Service() {
             startJob(RenameFileJob(path, newName), context)
         }
 
+        fun batchRename(renames: List<Pair<Path, String>>, context: Context) {
+            startJob(BatchRenameFilesJob(renames), context)
+        }
+
         fun restoreSeLinuxContext(path: Path, recursive: Boolean, context: Context) {
             startJob(RestoreFileSeLinuxContextJob(path, recursive), context)
         }

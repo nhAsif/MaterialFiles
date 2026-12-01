@@ -26,7 +26,6 @@ import me.zhanghai.android.files.storage.PrimaryStorageVolume
 import me.zhanghai.android.files.storage.Storage
 import me.zhanghai.android.files.theme.custom.CustomPalette
 import me.zhanghai.android.files.theme.custom.IconPackStyle
-import me.zhanghai.android.files.theme.custom.ThemeColor
 import me.zhanghai.android.files.theme.custom.ThemeSkin
 import me.zhanghai.android.files.theme.night.NightMode
 import java.io.File
@@ -105,12 +104,6 @@ object Settings {
             R.string.pref_key_ftp_server_writable, R.bool.pref_default_value_ftp_server_writable
         )
 
-    val THEME_COLOR: SettingLiveData<ThemeColor> =
-        EnumSettingLiveData(
-            R.string.pref_key_theme_color, R.string.pref_default_value_theme_color,
-            ThemeColor::class.java
-        )
-
     val THEME_SKIN: SettingLiveData<ThemeSkin> =
         EnumSettingLiveData(
             R.string.pref_key_theme_skin, R.string.pref_default_value_theme_skin,
@@ -119,6 +112,11 @@ object Settings {
 
     val CUSTOM_PALETTE: SettingLiveData<CustomPalette> =
         ParcelValueSettingLiveData(R.string.pref_key_custom_palette, CustomPalette())
+
+    val CUSTOM_FOLDER_COLOR: SettingLiveData<Int> =
+        IntegerSettingLiveData(
+            R.string.pref_key_custom_folder_color, R.integer.pref_default_value_custom_folder_color
+        )
 
     val ICON_PACK_STYLE: SettingLiveData<IconPackStyle> =
         EnumSettingLiveData(
@@ -129,11 +127,6 @@ object Settings {
     val CUSTOM_ICON_PACK_PATH: SettingLiveData<String> =
         StringSettingLiveData(
             R.string.pref_key_custom_icon_pack_path, R.string.pref_default_value_empty
-        )
-
-    val MATERIAL_DESIGN_3: SettingLiveData<Boolean> =
-        BooleanSettingLiveData(
-            R.string.pref_key_material_design_3, R.bool.pref_default_value_material_design_3
         )
 
     val NIGHT_MODE: SettingLiveData<NightMode> =

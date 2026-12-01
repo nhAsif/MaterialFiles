@@ -25,28 +25,19 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.compat.foregroundCompat
 import me.zhanghai.android.files.compat.setTextAppearanceCompat
 import me.zhanghai.android.files.databinding.BreadcrumbItemBinding
+import me.zhanghai.android.files.theme.custom.ActivePalette
+import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.util.dpToDimension
 import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.getColorStateListByAttr
 import me.zhanghai.android.files.util.getDimensionPixelSize
 import me.zhanghai.android.files.util.getResourceIdByAttr
-import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.withTheme
 
 class BreadcrumbLayout : HorizontalScrollView {
     private val tabLayoutHeight = context.getDimensionPixelSize(R.dimen.tab_layout_height)
-    // Using a color state list resource somehow results in red color in dark mode on API 21.
-    // Run `git revert 5bb2fd1` once we no longer support API 21.
-    private val itemColor =
-        ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
-            intArrayOf(
-                context.getColorByAttr(android.R.attr.textColorPrimary),
-                context.getColorByAttr(android.R.attr.textColorSecondary)
-            )
-        )
     private val popupContext = context.withTheme(
         context.getResourceIdByAttr(androidx.appcompat.R.attr.actionBarPopupTheme)
     )
@@ -59,6 +50,7 @@ class BreadcrumbLayout : HorizontalScrollView {
     private var isLayoutDirty = true
     private var isScrollToSelectedItemPending = false
     private var isFirstScroll = true
+    private var activePalette: ActivePalette? = CustomThemeHelper.getActivePalette()
 
     constructor(context: Context) : super(context)
 
@@ -80,12 +72,8 @@ class BreadcrumbLayout : HorizontalScrollView {
     init {
         isHorizontalScrollBarEnabled = false
         itemsLayout = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        if (context.isMaterial3Theme) {
-            val horizontalPadding = context.dpToDimensionPixelSize(16)
-            itemsLayout.setPaddingRelative(horizontalPadding, paddingTop, horizontalPadding, paddingBottom)
-        } else {
-            itemsLayout.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom)
-        }
+        val horizontalPadding = context.dpToDimensionPixelSize(16)
+        itemsLayout.setPaddingRelative(horizontalPadding, paddingTop, horizontalPadding, paddingBottom)
         setPaddingRelative(0, 0, 0, 0)
         addView(itemsLayout, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
     }
@@ -167,13 +155,75 @@ class BreadcrumbLayout : HorizontalScrollView {
         isFirstScroll = false
     }
 
+    fun applyPalette(palette: ActivePalette?) {
+        activePalette = palette
+        for (index in 0..<itemsLayout.childCount) {
+            @Suppress("UNCHECKED_CAST")
+            val tag = itemsLayout.getChildAt(index).tag as? Pair<BreadcrumbItemBinding, PopupMenu>
+                ?: continue
+            applyPaletteToItem(tag.first)
+        }
+    }
+
+    private fun applyPaletteToItem(binding: BreadcrumbItemBinding) {
+        val palette = activePalette
+        binding.text.setTextAppearanceCompat(
+            context.getResourceIdByAttr(
+                com.google.android.material.R.attr.textAppearanceLabelLarge
+            )
+        )
+        val pillRadius = context.dpToDimension(16f)
+        val pillShape = ShapeAppearanceModel.builder()
+            .setAllCorners(CornerFamily.ROUNDED, pillRadius)
+            .build()
+        val pillColors = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
+            intArrayOf(
+                palette?.secondaryContainerColor ?: context.getColorByAttr(
+                    com.google.android.material.R.attr.colorSecondaryContainer
+                ),
+                palette?.surfaceContainerHighColor ?: context.getColorByAttr(
+                    com.google.android.material.R.attr.colorSurfaceContainerHigh
+                )
+            )
+        )
+        binding.pillLayout.background = MaterialShapeDrawable(pillShape).apply {
+            fillColor = pillColors
+        }
+        val rippleMask = MaterialShapeDrawable(pillShape).apply {
+            fillColor = ColorStateList.valueOf(Color.WHITE)
+        }
+        val rippleColor = if (palette != null) {
+            ColorStateList.valueOf(palette.rippleColor)
+        } else {
+            context.getColorStateListByAttr(androidx.appcompat.R.attr.colorControlHighlight)
+        }
+        binding.pillLayout.foregroundCompat = RippleDrawable(rippleColor, null, rippleMask)
+        val pillTextColors = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
+            intArrayOf(
+                palette?.onSecondaryContainerColor ?: context.getColorByAttr(
+                    com.google.android.material.R.attr.colorOnSecondaryContainer
+                ),
+                palette?.onSurfaceVariantColor ?: context.getColorByAttr(
+                    com.google.android.material.R.attr.colorOnSurfaceVariant
+                )
+            )
+        )
+        binding.text.setTextColor(pillTextColors)
+        binding.arrowImage.imageTintList = ColorStateList.valueOf(
+            palette?.onSurfaceVariantColor ?: context.getColorByAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant
+            )
+        )
+    }
+
     private fun inflateItemViews() {
         // HACK: Remove/add views at the front so that ripple remains correct, as we are potentially
         // collapsing/expanding breadcrumbs at the front.
         for (index in data.paths.size..<itemsLayout.childCount) {
             itemsLayout.removeViewAt(0)
         }
-        val isMaterial3Theme = context.isMaterial3Theme
         for (index in itemsLayout.childCount..<data.paths.size) {
             val binding = BreadcrumbItemBinding.inflate(context.layoutInflater, itemsLayout, false)
             val menu = PopupMenu(popupContext, binding.pillLayout)
@@ -182,58 +232,7 @@ class BreadcrumbLayout : HorizontalScrollView {
                 menu.show()
                 true
             }
-            if (isMaterial3Theme) {
-                binding.text.setTextAppearanceCompat(
-                    context.getResourceIdByAttr(
-                        com.google.android.material.R.attr.textAppearanceLabelLarge
-                    )
-                )
-                val pillRadius = context.dpToDimension(16f)
-                val pillShape = ShapeAppearanceModel.builder()
-                    .setAllCorners(CornerFamily.ROUNDED, pillRadius)
-                    .build()
-                val pillColors = ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
-                    intArrayOf(
-                        context.getColorByAttr(
-                            com.google.android.material.R.attr.colorSecondaryContainer
-                        ),
-                        context.getColorByAttr(
-                            com.google.android.material.R.attr.colorSurfaceContainerHigh
-                        )
-                    )
-                )
-                binding.pillLayout.background = MaterialShapeDrawable(pillShape).apply {
-                    fillColor = pillColors
-                }
-                val rippleMask = MaterialShapeDrawable(pillShape).apply {
-                    fillColor = ColorStateList.valueOf(Color.WHITE)
-                }
-                val rippleColor = context.getColorStateListByAttr(
-                    androidx.appcompat.R.attr.colorControlHighlight
-                )
-                binding.pillLayout.foregroundCompat = RippleDrawable(rippleColor, null, rippleMask)
-                val pillTextColors = ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
-                    intArrayOf(
-                        context.getColorByAttr(
-                            com.google.android.material.R.attr.colorOnSecondaryContainer
-                        ),
-                        context.getColorByAttr(
-                            com.google.android.material.R.attr.colorOnSurfaceVariant
-                        )
-                    )
-                )
-                binding.text.setTextColor(pillTextColors)
-                binding.arrowImage.imageTintList = ColorStateList.valueOf(
-                    context.getColorByAttr(
-                        com.google.android.material.R.attr.colorOnSurfaceVariant
-                    )
-                )
-            } else {
-                binding.text.setTextColor(itemColor)
-                binding.arrowImage.imageTintList = itemColor
-            }
+            applyPaletteToItem(binding)
             binding.root.tag = binding to menu
             itemsLayout.addView(binding.root, 0)
         }

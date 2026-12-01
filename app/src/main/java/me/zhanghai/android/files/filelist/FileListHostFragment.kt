@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.filelist
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -34,6 +35,8 @@ import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.args
 import me.zhanghai.android.files.util.extraPath
+import me.zhanghai.android.files.util.getColorByAttr
+import me.zhanghai.android.files.util.getDrawableByAttr
 import me.zhanghai.android.files.util.putArgs
 import me.zhanghai.android.files.util.showToast
 import me.zhanghai.android.files.util.valueCompat
@@ -105,6 +108,7 @@ class FileListHostFragment : Fragment(), NavigationFragment.Listener,
         }
         Settings.THEME_SKIN.observe(viewLifecycleOwner) { applySkinToTabBar() }
         Settings.CUSTOM_PALETTE.observe(viewLifecycleOwner) { applySkinToTabBar() }
+        Settings.CUSTOM_FOLDER_COLOR.observe(viewLifecycleOwner) { applySkinToTabBar() }
         applySkinToTabBar()
 
         val backCallback = object : OnBackPressedCallback(true) {
@@ -125,8 +129,34 @@ class FileListHostFragment : Fragment(), NavigationFragment.Listener,
     }
 
     private fun applySkinToTabBar() {
-        val palette = CustomThemeHelper.getActivePalette() ?: return
-        binding.tabBarLayout.setBackgroundColor(palette.surfaceColor)
+        val context = context ?: return
+        val palette = CustomThemeHelper.getActivePalette()
+        if (palette != null) {
+            binding.tabBarLayout.setBackgroundColor(palette.surfaceColor)
+            binding.tabLayout.setTabTextColors(palette.onSurfaceVariantColor, palette.primaryColor)
+            binding.tabLayout.setSelectedTabIndicatorColor(palette.primaryColor)
+            val buttonTint = ColorStateList.valueOf(palette.onSurfaceVariantColor)
+            binding.addTabButton.imageTintList = buttonTint
+            binding.dualPaneButton.imageTintList = buttonTint
+            binding.tabMenuButton.imageTintList = buttonTint
+            binding.dualPaneDivider.setBackgroundColor(palette.dividerColor)
+        } else {
+            binding.tabBarLayout.setBackgroundColor(context.getColorByAttr(R.attr.colorAppBarSurface))
+            val normalTextColor = context.getColorByAttr(android.R.attr.textColorSecondary)
+            val primaryColor = context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
+            binding.tabLayout.setTabTextColors(normalTextColor, primaryColor)
+            binding.tabLayout.setSelectedTabIndicatorColor(primaryColor)
+            val buttonTint = ColorStateList.valueOf(
+                context.getColorByAttr(androidx.appcompat.R.attr.colorControlNormal)
+            )
+            binding.addTabButton.imageTintList = buttonTint
+            binding.dualPaneButton.imageTintList = buttonTint
+            binding.tabMenuButton.imageTintList = buttonTint
+            binding.dualPaneDivider.background = context.getDrawableByAttr(
+                android.R.attr.listDivider
+            )
+        }
+        binding.navigationFragment.applyPalette(palette)
     }
 
     private fun initTabs(savedInstanceState: Bundle?) {

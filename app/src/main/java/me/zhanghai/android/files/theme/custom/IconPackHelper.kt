@@ -7,8 +7,10 @@ package me.zhanghai.android.files.theme.custom
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.util.TypedValue
 import android.widget.ImageView
 import androidx.annotation.StringRes
+import coil.dispose
 import coil.load
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.MimeTypeIcon
@@ -30,9 +32,11 @@ object IconPackHelper {
     fun applyFileIcon(
         iconImage: ImageView,
         mimeTypeIcon: MimeTypeIcon,
-        defaultTint: ColorStateList? = null
+        defaultTint: ColorStateList? = null,
+        palette: ActivePalette? = CustomThemeHelper.getActivePalette(),
+        style: IconPackStyle = Settings.ICON_PACK_STYLE.valueCompat
     ) {
-        val style = Settings.ICON_PACK_STYLE.valueCompat
+        iconImage.dispose()
         if (style == IconPackStyle.CUSTOM_FOLDER) {
             val customFolderPath = Settings.CUSTOM_ICON_PACK_PATH.valueCompat
             if (customFolderPath.isNotEmpty()) {
@@ -47,18 +51,63 @@ object IconPackHelper {
             }
         }
         iconImage.setImageResource(mimeTypeIcon.resourceId)
-        val tintColor = when (style) {
-            IconPackStyle.DEFAULT -> null
-            IconPackStyle.COLORFUL -> getColorfulTint(mimeTypeIcon)
-            IconPackStyle.OUTLINED_MINIMAL -> getMinimalTint(iconImage.context)
-            IconPackStyle.PASTEL -> getPastelTint(mimeTypeIcon)
-            IconPackStyle.CUSTOM_FOLDER -> null
-        }
+        val tintColor = getTintForStyle(iconImage.context, mimeTypeIcon, style, palette)
         iconImage.imageTintList = if (tintColor != null) {
             ColorStateList.valueOf(tintColor)
         } else {
             defaultTint
         }
+    }
+
+    fun applyDirectoryThumbnail(
+        thumbnailImage: ImageView,
+        palette: ActivePalette? = CustomThemeHelper.getActivePalette(),
+        style: IconPackStyle = Settings.ICON_PACK_STYLE.valueCompat
+    ) {
+        thumbnailImage.dispose()
+        if (style == IconPackStyle.CUSTOM_FOLDER) {
+            val customFolderPath = Settings.CUSTOM_ICON_PACK_PATH.valueCompat
+            if (customFolderPath.isNotEmpty()) {
+                val customFile = findCustomIconFile(customFolderPath, MimeTypeIcon.DIRECTORY)
+                if (customFile != null) {
+                    thumbnailImage.imageTintList = null
+                    thumbnailImage.load(customFile) {
+                        error(R.drawable.file_directory_thumbnail)
+                    }
+                    return
+                }
+            }
+        }
+        thumbnailImage.setImageResource(R.drawable.file_directory_thumbnail)
+        val tintColor = getDirectoryTint(thumbnailImage.context, palette, style)
+        thumbnailImage.imageTintList = ColorStateList.valueOf(tintColor)
+    }
+
+    fun getDirectoryTint(
+        context: Context,
+        palette: ActivePalette? = CustomThemeHelper.getActivePalette(),
+        style: IconPackStyle = Settings.ICON_PACK_STYLE.valueCompat
+    ): Int = when (style) {
+        IconPackStyle.COLORFUL -> getColorfulTint(MimeTypeIcon.DIRECTORY)
+        IconPackStyle.PASTEL -> getPastelTint(MimeTypeIcon.DIRECTORY)
+        IconPackStyle.OUTLINED_MINIMAL -> getMinimalTint(context, palette)
+        IconPackStyle.DEFAULT, IconPackStyle.CUSTOM_FOLDER ->
+            palette?.folderColor ?: resolvePrimaryColor(context)
+    }
+
+    fun getTintForStyle(
+        context: Context,
+        mimeTypeIcon: MimeTypeIcon,
+        style: IconPackStyle,
+        palette: ActivePalette?
+    ): Int? = when (style) {
+        IconPackStyle.DEFAULT ->
+            if (mimeTypeIcon == MimeTypeIcon.DIRECTORY) palette?.folderColor else null
+        IconPackStyle.COLORFUL -> getColorfulTint(mimeTypeIcon)
+        IconPackStyle.OUTLINED_MINIMAL -> getMinimalTint(context, palette)
+        IconPackStyle.PASTEL -> getPastelTint(mimeTypeIcon)
+        IconPackStyle.CUSTOM_FOLDER ->
+            if (mimeTypeIcon == MimeTypeIcon.DIRECTORY) palette?.folderColor else null
     }
 
     private fun findCustomIconFile(folderPath: String, mimeTypeIcon: MimeTypeIcon): File? {
@@ -118,11 +167,20 @@ object IconPackHelper {
         else -> 0xFFBAC2DE.toInt()
     }
 
-    private fun getMinimalTint(context: Context): Int {
-        val typedValue = android.util.TypedValue()
+    private fun getMinimalTint(context: Context, palette: ActivePalette?): Int {
+        if (palette != null) {
+            return palette.onSurfaceVariantColor
+        }
+        val typedValue = TypedValue()
         context.theme.resolveAttribute(
             com.google.android.material.R.attr.colorOnSurfaceVariant, typedValue, true
         )
+        return typedValue.data
+    }
+
+    private fun resolvePrimaryColor(context: Context): Int {
+        val typedValue = TypedValue()
+        context.theme.resolveAttribute(androidx.appcompat.R.attr.colorPrimary, typedValue, true)
         return typedValue.data
     }
 }

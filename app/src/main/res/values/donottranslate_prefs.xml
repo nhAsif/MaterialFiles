@@ -35,11 +35,11 @@
     <bool name="pref_default_value_ftp_server_writable">true</bool>
 
     <string name="pref_key_locale">key_locale</string>
-    <string name="pref_key_theme_color">key_theme_color</string>
-    <string name="pref_default_value_theme_color">0</string>
     <string name="pref_key_theme_skin">key_theme_skin</string>
     <string name="pref_default_value_theme_skin">0</string>
     <string name="pref_key_custom_palette">key_custom_palette</string>
+    <string name="pref_key_custom_folder_color">key_custom_folder_color</string>
+    <integer name="pref_default_value_custom_folder_color">0</integer>
     <string name="pref_key_icon_pack_style">key_icon_pack_style</string>
     <string name="pref_default_value_icon_pack_style">0</string>
     <string name="pref_key_custom_icon_pack_path">key_custom_icon_pack_path</string>
@@ -49,8 +49,6 @@
     <string name="pref_key_saved_tab_layouts">key_saved_tab_layouts</string>
     <string name="pref_key_dual_pane_enabled">key_dual_pane_enabled</string>
     <bool name="pref_default_value_dual_pane_enabled">false</bool>
-    <string name="pref_key_material_design_3">key_material_design_3</string>
-    <bool name="pref_default_value_material_design_3">false</bool>
     <string name="pref_key_night_mode">key_night_mode</string>
     <string name="pref_default_value_night_mode">0</string>
     <string-array name="pref_entry_values_night_mode">

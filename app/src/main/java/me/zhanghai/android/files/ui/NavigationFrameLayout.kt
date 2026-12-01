@@ -7,7 +7,6 @@ package me.zhanghai.android.files.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.drawable.ColorDrawable
 import android.util.AttributeSet
 import android.view.WindowInsets
 import android.widget.FrameLayout
@@ -17,9 +16,10 @@ import com.google.android.material.shape.CornerFamily
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.MaterialShapeUtils
 import com.google.android.material.shape.ShapeAppearanceModel
+import me.zhanghai.android.files.theme.custom.ActivePalette
+import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.util.dpToDimension
 import me.zhanghai.android.files.util.getColorByAttr
-import me.zhanghai.android.files.util.isMaterial3Theme
 
 class NavigationFrameLayout : FrameLayout {
     constructor(context: Context) : super(context)
@@ -38,30 +38,29 @@ class NavigationFrameLayout : FrameLayout {
     ) : super(context, attrs, defStyleAttr, defStyleRes)
 
     init {
-        val background = background
-        if (context.isMaterial3Theme) {
-            val endRadius = context.dpToDimension(28f)
-            val shapeModel = ShapeAppearanceModel.builder()
-                .setTopRightCorner(CornerFamily.ROUNDED, endRadius)
-                .setBottomRightCorner(CornerFamily.ROUNDED, endRadius)
-                .build()
-            this.background = MaterialShapeDrawable(shapeModel).apply {
-                fillColor = ColorStateList.valueOf(
-                    context.getColorByAttr(
-                        com.google.android.material.R.attr.colorSurfaceContainerLow
-                    )
+        val endRadius = context.dpToDimension(28f)
+        val shapeModel = ShapeAppearanceModel.builder()
+            .setTopRightCorner(CornerFamily.ROUNDED, endRadius)
+            .setBottomRightCorner(CornerFamily.ROUNDED, endRadius)
+            .build()
+        this.background = MaterialShapeDrawable(shapeModel).apply {
+            fillColor = ColorStateList.valueOf(
+                context.getColorByAttr(
+                    com.google.android.material.R.attr.colorSurfaceContainerLow
                 )
-                initializeElevationOverlay(context)
-                elevation = this@NavigationFrameLayout.elevation
-            }
-            clipToOutline = true
-        } else if (background is ColorDrawable) {
-            this.background = MaterialShapeDrawable().apply {
-                fillColor = ColorStateList.valueOf(background.color)
-                initializeElevationOverlay(context)
-                elevation = this@NavigationFrameLayout.elevation
-            }
+            )
+            initializeElevationOverlay(context)
+            elevation = this@NavigationFrameLayout.elevation
         }
+        clipToOutline = true
+        applyPalette(CustomThemeHelper.getActivePalette())
+    }
+
+    fun applyPalette(palette: ActivePalette?) {
+        val fillColorInt = palette?.surfaceContainerLowColor ?: context.getColorByAttr(
+            com.google.android.material.R.attr.colorSurfaceContainerLow
+        )
+        (background as? MaterialShapeDrawable)?.fillColor = ColorStateList.valueOf(fillColorInt)
     }
 
     override fun onAttachedToWindow() {

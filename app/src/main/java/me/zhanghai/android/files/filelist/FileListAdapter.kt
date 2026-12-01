@@ -27,7 +27,6 @@ import java8.nio.file.Path
 import me.zhanghai.android.fastscroll.PopupTextProvider
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.coil.AppIconPackageName
-import me.zhanghai.android.files.compat.foregroundCompat
 import me.zhanghai.android.files.compat.getDrawableCompat
 import me.zhanghai.android.files.compat.isSingleLineCompat
 import me.zhanghai.android.files.databinding.FileItemColumnBinding
@@ -36,6 +35,7 @@ import me.zhanghai.android.files.databinding.FileItemGalleryBinding
 import me.zhanghai.android.files.databinding.FileItemGridBinding
 import me.zhanghai.android.files.databinding.FileItemListBinding
 import me.zhanghai.android.files.file.FileItem
+import me.zhanghai.android.files.file.MimeTypeIcon
 import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatShort
 import me.zhanghai.android.files.file.icon
@@ -44,17 +44,16 @@ import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.isEncrypted
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.custom.IconPackHelper
 import me.zhanghai.android.files.theme.custom.IconPackStyle
 import me.zhanghai.android.files.ui.AnimatedListAdapter
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
-import me.zhanghai.android.files.ui.CheckableItemBackground
 import me.zhanghai.android.files.ui.M3eMotion
 import me.zhanghai.android.files.ui.SegmentedCardHelper
 import me.zhanghai.android.files.util.dpToDimension
 import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.getColorByAttr
-import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.valueCompat
 import java.util.Locale
@@ -246,16 +245,7 @@ class FileListAdapter(
         }
         return holder.apply {
             val context = itemLayout.context
-            val isMaterial3Theme = context.isMaterial3Theme
-            if (!isMaterial3Theme) {
-                itemLayout.apply {
-                    if (isGridLikeViewType(viewType)) {
-                        foregroundCompat =
-                            context.getDrawableCompat(R.drawable.file_item_grid_foreground_material3)
-                    }
-                    background = CheckableItemBackground.create(0f, 0f, context)
-                }
-            } else if (isListLikeViewType(viewType)) {
+            if (isListLikeViewType(viewType)) {
                 checkableBadgeImage?.isVisible = false
                 selectionCheckImage?.background =
                     SegmentedCardHelper.createSelectionCheckBackground(context)
@@ -276,11 +266,9 @@ class FileListAdapter(
                 }
             }
             thumbnailOutlineView?.apply {
-                if (isMaterial3Theme) {
-                    background = context.getDrawableCompat(
-                        R.drawable.file_item_grid_thumbnail_outline_material3
-                    )
-                }
+                background = context.getDrawableCompat(
+                    R.drawable.file_item_grid_thumbnail_outline_material3
+                )
             }
             popupMenu = PopupMenu(menuButton.context, menuButton)
                 .apply { inflate(R.menu.file_item) }
@@ -308,59 +296,81 @@ class FileListAdapter(
         val wasChecked = holder.itemLayout.isChecked
         holder.itemLayout.isChecked = checked
         val context = holder.itemLayout.context
-        if (context.isMaterial3Theme) {
-            if (isListLikeViewType(viewType)) {
-                val groupPosition = getGroupPosition(position, isDirectory)
-                SegmentedCardHelper.updateListCardBackground(
-                    holder.itemLayout, groupPosition, checked
-                )
-                SegmentedCardHelper.applyTonalBadge(
-                    holder.iconLayout, holder.iconImage, file.mimeType.icon, checked
-                )
-                holder.selectionCheckImage?.let { checkView ->
-                    if (checked) {
-                        checkView.isVisible = true
-                        if (!wasChecked && payloads.isNotEmpty()) {
-                            checkView.scaleX = 0.5f
-                            checkView.scaleY = 0.5f
-                            M3eMotion.springScale(checkView, 1f)
-                        } else {
-                            checkView.scaleX = 1f
-                            checkView.scaleY = 1f
-                        }
-                    } else {
-                        checkView.isVisible = false
-                    }
-                }
-            } else {
-                SegmentedCardHelper.updateGridCardBackground(holder.itemLayout, checked)
-            }
-            val targetScale = if (checked) 0.985f else 1f
-            if (payloads.isNotEmpty() && checked != wasChecked) {
-                M3eMotion.springScale(holder.itemLayout, targetScale)
-            } else {
-                holder.itemLayout.scaleX = targetScale
-                holder.itemLayout.scaleY = targetScale
-            }
-            holder.nameText.setTextColor(
-                context.getColorByAttr(
-                    if (checked) {
-                        com.google.android.material.R.attr.colorOnSecondaryContainer
-                    } else {
-                        com.google.android.material.R.attr.colorOnSurface
-                    }
-                )
+        val palette = CustomThemeHelper.getActivePalette()
+        val iconPackStyle = Settings.ICON_PACK_STYLE.valueCompat
+        val isListLike = isListLikeViewType(viewType)
+        if (isListLike) {
+            val groupPosition = getGroupPosition(position, isDirectory)
+            SegmentedCardHelper.updateListCardBackground(
+                holder.itemLayout, groupPosition, checked, palette
             )
-            holder.descriptionText?.setTextColor(
-                context.getColorByAttr(
-                    if (checked) {
-                        com.google.android.material.R.attr.colorOnSecondaryContainer
+            SegmentedCardHelper.applyTonalBadge(
+                holder.iconLayout,
+                holder.iconImage,
+                file.mimeType.icon,
+                checked,
+                palette,
+                applyIconTint = iconPackStyle == IconPackStyle.DEFAULT
+            )
+            holder.selectionCheckImage?.let { checkView ->
+                SegmentedCardHelper.updateSelectionCheckView(checkView, palette)
+                if (checked) {
+                    checkView.isVisible = true
+                    if (!wasChecked && payloads.isNotEmpty()) {
+                        checkView.scaleX = 0.5f
+                        checkView.scaleY = 0.5f
+                        M3eMotion.springScale(checkView, 1f)
                     } else {
-                        com.google.android.material.R.attr.colorOnSurfaceVariant
+                        checkView.scaleX = 1f
+                        checkView.scaleY = 1f
                     }
-                )
+                } else {
+                    checkView.isVisible = false
+                }
+            }
+        } else {
+            SegmentedCardHelper.updateGridCardBackground(holder.itemLayout, checked, palette)
+        }
+        val targetScale = if (checked) 0.985f else 1f
+        if (payloads.isNotEmpty() && checked != wasChecked) {
+            M3eMotion.springScale(holder.itemLayout, targetScale)
+        } else {
+            holder.itemLayout.scaleX = targetScale
+            holder.itemLayout.scaleY = targetScale
+        }
+        val primaryTextColor = if (palette != null) {
+            if (checked) palette.onSecondaryContainerColor else palette.onSurfaceColor
+        } else {
+            context.getColorByAttr(
+                if (checked) {
+                    com.google.android.material.R.attr.colorOnSecondaryContainer
+                } else {
+                    com.google.android.material.R.attr.colorOnSurface
+                }
             )
         }
+        val secondaryTextColor = if (palette != null) {
+            if (checked) palette.onSecondaryContainerColor else palette.onSurfaceVariantColor
+        } else {
+            context.getColorByAttr(
+                if (checked) {
+                    com.google.android.material.R.attr.colorOnSecondaryContainer
+                } else {
+                    com.google.android.material.R.attr.colorOnSurfaceVariant
+                }
+            )
+        }
+        holder.nameText.setTextColor(primaryTextColor)
+        holder.descriptionText?.setTextColor(secondaryTextColor)
+        holder.extraDetailsText?.setTextColor(secondaryTextColor)
+        holder.menuButton.imageTintList = ColorStateList.valueOf(
+            if (checked) {
+                primaryTextColor
+            } else {
+                palette?.onSurfaceVariantColor
+                    ?: context.getColorByAttr(androidx.appcompat.R.attr.colorControlNormal)
+            }
+        )
         holder.nameText.apply {
             if (isSingleLineCompat) {
                 val nameEllipsize = nameEllipsize
@@ -414,13 +424,33 @@ class FileListAdapter(
         val iconRes = file.mimeType.iconRes
         holder.iconImage.apply {
             isVisible = true
-            if (Settings.ICON_PACK_STYLE.valueCompat != IconPackStyle.DEFAULT) {
-                IconPackHelper.applyFileIcon(this, file.mimeType.icon, imageTintList)
+            if (iconPackStyle != IconPackStyle.DEFAULT) {
+                IconPackHelper.applyFileIcon(
+                    this, file.mimeType.icon, imageTintList, palette, iconPackStyle
+                )
             } else {
+                dispose()
                 setImageResource(iconRes)
+                if (!isListLike) {
+                    imageTintList = if (isDirectory) {
+                        ColorStateList.valueOf(
+                            IconPackHelper.getDirectoryTint(context, palette, iconPackStyle)
+                        )
+                    } else {
+                        null
+                    }
+                }
             }
         }
-        holder.directoryThumbnailImage?.isVisible = isDirectory
+        holder.directoryThumbnailImage?.apply {
+            isVisible = isDirectory
+            if (isDirectory) {
+                IconPackHelper.applyDirectoryThumbnail(this, palette, iconPackStyle)
+            } else {
+                dispose()
+                setImageDrawable(null)
+            }
+        }
         holder.thumbnailOutlineView?.isVisible = !isDirectory
         val supportsThumbnail = file.supportsThumbnail
         val shouldLoadThumbnailIcon = supportsThumbnail && holder.thumbnailIconImage != null &&
@@ -429,10 +459,13 @@ class FileListAdapter(
         holder.thumbnailIconImage?.apply {
             dispose()
             isVisible = !isDirectory
-            if (Settings.ICON_PACK_STYLE.valueCompat != IconPackStyle.DEFAULT) {
-                IconPackHelper.applyFileIcon(this, file.mimeType.icon, imageTintList)
+            if (iconPackStyle != IconPackStyle.DEFAULT) {
+                IconPackHelper.applyFileIcon(
+                    this, file.mimeType.icon, null, palette, iconPackStyle
+                )
             } else {
                 setImageResource(iconRes)
+                imageTintList = null
             }
             if (shouldLoadThumbnailIcon) {
                 load(path to attributes)

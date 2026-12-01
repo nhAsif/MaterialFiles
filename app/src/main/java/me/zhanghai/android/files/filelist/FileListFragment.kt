@@ -128,6 +128,7 @@ import me.zhanghai.android.files.util.createViewIntent
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.extraPathList
 import me.zhanghai.android.files.util.fadeToVisibilityUnsafe
+import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.getDimensionDp
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.hasSw600Dp
@@ -147,6 +148,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     ConfirmReplaceFileDialogFragment.Listener, OpenApkDialogFragment.Listener,
     ConfirmDeleteFilesDialogFragment.Listener, CreateArchiveDialogFragment.Listener,
     RenameFileDialogFragment.Listener, CreateFileDialogFragment.Listener,
+    BatchRenameDialogFragment.Listener,
     CreateDirectoryDialogFragment.Listener, NavigateToPathDialogFragment.Listener,
     NavigationFragment.Listener, ShowRequestAllFilesAccessRationaleDialogFragment.Listener,
     ShowRequestNotificationPermissionRationaleDialogFragment.Listener,
@@ -511,18 +513,106 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         Settings.CUSTOM_ICON_PACK_PATH.observe(viewLifecycleOwner) { adapter.notifyDataSetChanged() }
         Settings.THEME_SKIN.observe(viewLifecycleOwner) { applyActiveSkin() }
         Settings.CUSTOM_PALETTE.observe(viewLifecycleOwner) { applyActiveSkin() }
+        Settings.CUSTOM_FOLDER_COLOR.observe(viewLifecycleOwner) { applyActiveSkin() }
+        applyActiveSkin()
     }
 
     private fun applyActiveSkin() {
         val activity = activity ?: return
+        val context = requireContext()
         me.zhanghai.android.files.theme.custom.CustomThemeHelper.applySkinOverlay(activity)
         val palette = me.zhanghai.android.files.theme.custom.CustomThemeHelper.getActivePalette()
-            ?: return
-        binding.appBarLayout.setBackgroundColor(palette.surfaceColor)
-        binding.overlayToolbar.setBackgroundColor(palette.surfaceColor)
-        binding.recyclerView.setBackgroundColor(palette.backgroundColor)
-        binding.speedDialView.mainFabClosedBackgroundColor = palette.primaryColor
-        binding.speedDialView.mainFabOpenedBackgroundColor = palette.accentColor
+        val appBarColor = palette?.surfaceColor
+            ?: context.getColorByAttr(R.attr.colorAppBarSurface)
+        val contentBgColor = palette?.backgroundColor ?: context.getColorByAttr(
+            com.google.android.material.R.attr.colorSurfaceContainerLowest
+        )
+        val primaryTextColor = palette?.onSurfaceColor
+            ?: context.getColorByAttr(android.R.attr.textColorPrimary)
+        val secondaryTextColor = palette?.onSurfaceVariantColor
+            ?: context.getColorByAttr(android.R.attr.textColorSecondary)
+        val iconTint = android.content.res.ColorStateList.valueOf(
+            palette?.onSurfaceVariantColor
+                ?: context.getColorByAttr(androidx.appcompat.R.attr.colorControlNormal)
+        )
+
+        binding.appBarLayout.setBackgroundColor(appBarColor)
+        binding.overlayToolbar.setBackgroundColor(appBarColor)
+        listOf(binding.toolbar, binding.overlayToolbar).forEach { tb ->
+            tb.setTitleTextColor(primaryTextColor)
+            tb.setSubtitleTextColor(secondaryTextColor)
+            tb.navigationIcon?.setTintList(iconTint)
+            tb.overflowIcon?.setTintList(iconTint)
+        }
+        binding.breadcrumbLayout.applyPalette(palette)
+        binding.quickFilterEdit.setTextColor(primaryTextColor)
+        binding.quickFilterEdit.setHintTextColor(secondaryTextColor)
+        (binding.quickFilterClearButton as? android.widget.ImageView)?.imageTintList = iconTint
+
+        binding.contentLayout.setBackgroundColor(contentBgColor)
+        binding.recyclerView.setBackgroundColor(contentBgColor)
+        binding.errorText.setTextColor(secondaryTextColor)
+        androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(
+            binding.errorText, iconTint
+        )
+        (binding.emptyView as? TextView)?.let { emptyTextView ->
+            emptyTextView.setTextColor(secondaryTextColor)
+            androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(
+                emptyTextView, iconTint
+            )
+        }
+
+        binding.root.findViewById<me.zhanghai.android.files.ui.NavigationFrameLayout>(
+            R.id.navigationFragment
+        )?.applyPalette(palette)
+
+        if (palette != null) {
+            binding.swipeRefreshLayout.setColorSchemeColors(palette.primaryColor)
+            binding.swipeRefreshLayout.setProgressBackgroundColorSchemeColor(
+                palette.surfaceContainerHighColor
+            )
+            (binding.bottomBarLayout.background as? com.google.android.material.shape.MaterialShapeDrawable)
+                ?.fillColor = android.content.res.ColorStateList.valueOf(
+                palette.surfaceContainerHighColor
+            )
+            binding.bottomToolbar.setTitleTextColor(palette.onSurfaceColor)
+            binding.bottomToolbar.navigationIcon?.setTint(palette.onSurfaceVariantColor)
+            binding.bottomCreateFileNameEdit.setTextColor(palette.onSurfaceColor)
+            binding.bottomCreateFileNameEdit.setHintTextColor(palette.onSurfaceVariantColor)
+        } else {
+            val primaryColor = context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
+            binding.swipeRefreshLayout.setColorSchemeColors(primaryColor)
+            val surfaceBg = context.getColorByAttr(
+                com.google.android.material.R.attr.colorSurfaceContainerHigh
+            )
+            binding.swipeRefreshLayout.setProgressBackgroundColorSchemeColor(surfaceBg)
+            (binding.bottomBarLayout.background as? com.google.android.material.shape.MaterialShapeDrawable)
+                ?.fillColor = android.content.res.ColorStateList.valueOf(
+                context.getColorByAttr(
+                    com.google.android.material.R.attr.colorSurfaceContainerHighest
+                )
+            )
+        }
+
+        if (palette != null) {
+            binding.speedDialView.mainFabClosedBackgroundColor = palette.primaryContainerColor
+            binding.speedDialView.mainFabClosedIconColor = palette.onPrimaryContainerColor
+            binding.speedDialView.mainFabOpenedBackgroundColor = palette.primaryColor
+            binding.speedDialView.mainFabOpenedIconColor = palette.onPrimaryColor
+        } else {
+            binding.speedDialView.mainFabClosedBackgroundColor =
+                context.getColorByAttr(com.google.android.material.R.attr.colorPrimaryContainer)
+            binding.speedDialView.mainFabClosedIconColor =
+                context.getColorByAttr(com.google.android.material.R.attr.colorOnPrimaryContainer)
+            binding.speedDialView.mainFabOpenedBackgroundColor =
+                context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
+            binding.speedDialView.mainFabOpenedIconColor =
+                context.getColorByAttr(com.google.android.material.R.attr.colorOnPrimary)
+        }
+
+        if (this::adapter.isInitialized) {
+            adapter.notifyDataSetChanged()
+        }
     }
 
     override fun onResume() {
@@ -1157,6 +1247,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 showCreateArchiveDialog(viewModel.selectedFiles)
                 true
             }
+            R.id.action_batch_rename -> {
+                BatchRenameDialogFragment.show(viewModel.selectedFiles, this)
+                true
+            }
             R.id.action_share -> {
                 shareFiles(viewModel.selectedFiles)
                 true
@@ -1557,6 +1651,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun renameFile(file: FileItem, newName: String) {
         FileJobService.rename(file.path, newName, requireContext())
         viewModel.selectFile(file, false)
+    }
+
+    override fun batchRenameFiles(renames: List<Pair<Path, String>>) {
+        FileJobService.batchRename(renames, requireContext())
+        viewModel.clearSelectedFiles()
     }
 
     override fun extractFile(file: FileItem) {

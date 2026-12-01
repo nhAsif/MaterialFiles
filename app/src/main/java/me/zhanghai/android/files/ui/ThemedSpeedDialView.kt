@@ -37,7 +37,6 @@ import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.getParcelableSafe
 import me.zhanghai.android.files.util.getResourceIdByAttr
-import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.shortAnimTime
 import me.zhanghai.android.files.util.withModulatedAlpha
 
@@ -64,26 +63,17 @@ class ThemedSpeedDialView : SpeedDialView {
             useCompatPadding = false
         }
         val context = context
-        if (context.isMaterial3Theme) {
-            mainFabClosedBackgroundColor =
-                context.getColorByAttr(com.google.android.material.R.attr.colorPrimaryContainer)
-            mainFabClosedIconColor =
-                context.getColorByAttr(com.google.android.material.R.attr.colorOnPrimaryContainer)
-            mainFabOpenedBackgroundColor =
-                context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
-            mainFabOpenedIconColor =
-                context.getColorByAttr(com.google.android.material.R.attr.colorOnPrimary)
-            mainFab.shapeAppearanceModel = mainFab.shapeAppearanceModel.toBuilder()
-                .setAllCornerSizes(context.dpToDimensionPixelSize(20).toFloat())
-                .build()
-        } else {
-            mainFabClosedBackgroundColor =
-                context.getColorByAttr(com.google.android.material.R.attr.colorSecondary)
-            mainFabClosedIconColor =
-                context.getColorByAttr(com.google.android.material.R.attr.colorOnSecondary)
-            mainFabOpenedBackgroundColor = mainFabClosedBackgroundColor
-            mainFabOpenedIconColor = mainFabClosedIconColor
-        }
+        mainFabClosedBackgroundColor =
+            context.getColorByAttr(com.google.android.material.R.attr.colorPrimaryContainer)
+        mainFabClosedIconColor =
+            context.getColorByAttr(com.google.android.material.R.attr.colorOnPrimaryContainer)
+        mainFabOpenedBackgroundColor =
+            context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
+        mainFabOpenedIconColor =
+            context.getColorByAttr(com.google.android.material.R.attr.colorOnPrimary)
+        mainFab.shapeAppearanceModel = mainFab.shapeAppearanceModel.toBuilder()
+            .setAllCornerSizes(context.dpToDimensionPixelSize(20).toFloat())
+            .build()
         // Always use our own animation to fix the library issue that ripple is rotated as well.
         val mainFabDrawable = RotateDrawable().apply {
             drawable = mainFab.drawable
@@ -138,13 +128,7 @@ class ThemedSpeedDialView : SpeedDialView {
 
         val overlayLayout = overlayLayout
         if (overlayLayout != null) {
-            val overlayColor = if (context.isMaterial3Theme) {
-                Color.BLACK.asColor().withModulatedAlpha(0.32f).value
-            } else {
-                val surfaceColor =
-                    context.getColorByAttr(com.google.android.material.R.attr.colorSurface)
-                surfaceColor.asColor().withModulatedAlpha(0.87f).value
-            }
+            val overlayColor = Color.BLACK.asColor().withModulatedAlpha(0.32f).value
             overlayLayout.setBackgroundColor(overlayColor)
         }
     }
@@ -155,29 +139,14 @@ class ThemedSpeedDialView : SpeedDialView {
         animate: Boolean
     ): FabWithLabelView? {
         val context = context
-        val isMaterial3Theme = context.isMaterial3Theme
-        val fabImageTintColor = if (isMaterial3Theme) {
+        val fabImageTintColor =
             context.getColorByAttr(com.google.android.material.R.attr.colorOnSecondaryContainer)
-        } else {
-            context.getColorByAttr(com.google.android.material.R.attr.colorSecondary)
-        }
-        val fabBackgroundColor = if (isMaterial3Theme) {
+        val fabBackgroundColor =
             context.getColorByAttr(com.google.android.material.R.attr.colorSecondaryContainer)
-        } else {
-            context.getColorByAttr(com.google.android.material.R.attr.colorSurface)
-        }
-        val labelColor = if (isMaterial3Theme) {
+        val labelColor =
             context.getColorByAttr(com.google.android.material.R.attr.colorOnSurface)
-        } else {
-            context.getColorByAttr(android.R.attr.textColorSecondary)
-        }
-        val labelBackgroundColor = if (isMaterial3Theme) {
+        val labelBackgroundColor =
             context.getColorByAttr(com.google.android.material.R.attr.colorSurfaceContainerHigh)
-        } else {
-            // Label view doesn't have enough elevation (only 1dp) for elevation overlay to work
-            // well.
-            context.getColorByAttr(androidx.appcompat.R.attr.colorBackgroundFloating)
-        }
         val actionItem = SpeedDialActionItem.Builder(
             actionItem.id,
             // Should not be a resource, pass null to fail fast.
@@ -198,26 +167,24 @@ class ThemedSpeedDialView : SpeedDialView {
                     setMargins(horizontalMargin, 0, horizontalMargin, 0)
                 }
                 useCompatPadding = false
-            }
-            if (isMaterial3Theme) {
-                fab.shapeAppearanceModel = fab.shapeAppearanceModel.toBuilder()
+                shapeAppearanceModel = shapeAppearanceModel.toBuilder()
                     .setAllCornerSizes(context.dpToDimensionPixelSize(16).toFloat())
                     .build()
-                labelBackground.apply {
-                    useCompatPadding = false
-                    val horizontalPadding = context.dpToDimensionPixelSize(12)
-                    val verticalPadding = context.dpToDimensionPixelSize(6)
-                    setContentPadding(
-                        horizontalPadding, verticalPadding, horizontalPadding, verticalPadding
-                    )
-                    radius = context.dpToDimensionPixelSize(16).toFloat()
-                    (getChildAt(0) as TextView).apply {
-                        setTextAppearanceCompat(
-                            context.getResourceIdByAttr(
-                                com.google.android.material.R.attr.textAppearanceLabelLarge
-                            )
+            }
+            labelBackground.apply {
+                useCompatPadding = false
+                val horizontalPadding = context.dpToDimensionPixelSize(12)
+                val verticalPadding = context.dpToDimensionPixelSize(6)
+                setContentPadding(
+                    horizontalPadding, verticalPadding, horizontalPadding, verticalPadding
+                )
+                radius = context.dpToDimensionPixelSize(16).toFloat()
+                (getChildAt(0) as TextView).apply {
+                    setTextAppearanceCompat(
+                        context.getResourceIdByAttr(
+                            com.google.android.material.R.attr.textAppearanceLabelLarge
                         )
-                    }
+                    )
                 }
             }
         }

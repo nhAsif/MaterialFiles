@@ -18,6 +18,7 @@ import java8.nio.file.Path
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.NavigationFragmentBinding
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.valueCompat
 
@@ -51,6 +52,17 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
         val viewLifecycleOwner = viewLifecycleOwner
         NavigationItemListLiveData.observe(viewLifecycleOwner) { onNavigationItemsChanged(it) }
         listener.observeCurrentPath(viewLifecycleOwner) { onCurrentPathChanged(it) }
+        Settings.THEME_SKIN.observe(viewLifecycleOwner) { updatePalette() }
+        Settings.CUSTOM_PALETTE.observe(viewLifecycleOwner) { updatePalette() }
+        Settings.CUSTOM_FOLDER_COLOR.observe(viewLifecycleOwner) { updatePalette() }
+    }
+
+    private fun updatePalette() {
+        val palette = CustomThemeHelper.getActivePalette()
+        adapter.updatePalette(palette)
+        binding.recyclerView.setBackgroundColor(
+            palette?.surfaceContainerLowColor ?: android.graphics.Color.TRANSPARENT
+        )
     }
 
     private fun onNavigationItemsChanged(navigationItems: List<NavigationItem?>) {

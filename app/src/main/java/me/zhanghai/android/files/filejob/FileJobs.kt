@@ -1542,6 +1542,23 @@ class RenameFileJob(private val path: Path, private val newName: String) : FileJ
     }
 }
 
+class BatchRenameFilesJob(private val renames: List<Pair<Path, String>>) : FileJob() {
+    @Throws(IOException::class)
+    override fun run() {
+        // Two phases so that swapping names (a -> b, b -> a) does not collide.
+        val stagedRenames = renames.mapIndexed { index, (path, newName) ->
+            val tempPath = path.resolveSibling(".batch_rename_$index.tmp")
+            rename(path, tempPath)
+            throwIfInterrupted()
+            tempPath to path.resolveSibling(newName)
+        }
+        for ((tempPath, newPath) in stagedRenames) {
+            rename(tempPath, newPath)
+            throwIfInterrupted()
+        }
+    }
+}
+
 @Throws(IOException::class)
 private fun FileJob.rename(path: Path, newPath: Path) {
     var retry: Boolean
