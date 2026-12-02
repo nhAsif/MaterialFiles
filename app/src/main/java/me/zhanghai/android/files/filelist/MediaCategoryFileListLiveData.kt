@@ -51,7 +51,8 @@ class MediaCategoryFileListLiveData(
             MediaCategory.IMAGES -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             MediaCategory.VIDEOS -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             MediaCategory.AUDIO -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-            MediaCategory.DOCUMENTS, MediaCategory.APKS -> MediaStore.Files.getContentUri("external")
+            MediaCategory.DOCUMENTS, MediaCategory.APKS, MediaCategory.RECENT ->
+                MediaStore.Files.getContentUri("external")
         }
         val projection = arrayOf(MediaStore.MediaColumns.DATA)
         val selection = when (category) {
@@ -60,18 +61,20 @@ class MediaCategoryFileListLiveData(
                 exts.joinToString(" OR ") { "${MediaStore.MediaColumns.DATA} LIKE '%.$it'" }
             }
             MediaCategory.APKS -> "${MediaStore.MediaColumns.DATA} LIKE '%.apk'"
+            MediaCategory.RECENT -> "${MediaStore.MediaColumns.SIZE} > 0"
             else -> null
         }
+        val maxItems = if (category == MediaCategory.RECENT) 500 else Int.MAX_VALUE
         val fileList = mutableListOf<FileItem>()
         val seenPaths = HashSet<String>()
         resolver.query(uri, projection, selection, null, "${MediaStore.MediaColumns.DATE_MODIFIED} DESC")?.use { cursor ->
             val dataCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
             if (dataCol < 0) return emptyList()
-            while (cursor.moveToNext()) {
+            while (cursor.moveToNext() && fileList.size < maxItems) {
                 val filePath = cursor.getString(dataCol) ?: continue
                 if (!seenPaths.add(filePath)) continue
                 val file = File(filePath)
-                if (!file.exists()) continue
+                if (!file.exists() || (category == MediaCategory.RECENT && !file.isFile)) continue
                 try {
                     fileList.add(Paths.get(filePath).loadFileItem())
                 } catch (_: Exception) {

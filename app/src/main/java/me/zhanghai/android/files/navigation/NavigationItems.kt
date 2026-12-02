@@ -40,7 +40,8 @@ val navigationItems: List<NavigationItem?>
     get() {
         val config = Settings.DRAWER_CONFIG.valueCompat
         return mutableListOf<NavigationItem?>().apply {
-            var hasPreviousSection = false
+            add(HomeNavigationItem())
+            var hasPreviousSection = true
             for (section in config.sectionOrder) {
                 val sectionItems: List<NavigationItem> = when (section) {
                     DrawerSection.STORAGES -> buildList {
@@ -77,6 +78,25 @@ val navigationItems: List<NavigationItem?>
         }
     }
 
+private class HomeNavigationItem : NavigationItem() {
+    override val id: Long = 10000L
+
+    @DrawableRes
+    override val iconRes: Int = R.drawable.m3e_home_icon_24dp
+
+    override fun getTitle(context: Context): String = context.getString(R.string.navigation_home)
+
+    override fun getSubtitle(context: Context): String =
+        Settings.FILE_LIST_DEFAULT_DIRECTORY.valueCompat.toString()
+
+    override fun isChecked(listener: Listener): Boolean = listener.isAtHome
+
+    override fun onClick(listener: Listener) {
+        listener.navigateToHome()
+        listener.closeNavigationDrawer()
+    }
+}
+
 private val storageItems: List<NavigationItem>
     @Size(min = 0)
     get() =
@@ -85,7 +105,8 @@ private val storageItems: List<NavigationItem>
         }
 
 private abstract class PathItem(val path: Path) : NavigationItem() {
-    override fun isChecked(listener: Listener): Boolean = listener.currentPath == path
+    override fun isChecked(listener: Listener): Boolean =
+        !listener.isAtHome && listener.currentMediaCategory == null && listener.currentPath == path
 
     override fun onClick(listener: Listener) {
         if (this is NavigationRoot) {
@@ -109,12 +130,19 @@ private class PathStorageItem(
 
     override val iconRes: Int
         @DrawableRes
-        get() = storage.iconRes
+        get() = when {
+            storage.linuxPath == FileSystemRoot.LINUX_PATH -> R.drawable.m3e_tag_24dp
+            storage is me.zhanghai.android.files.storage.PrimaryStorageVolume -> R.drawable.device_icon_white_24dp
+            else -> storage.iconRes
+        }
 
     override fun getTitle(context: Context): String = storage.getName(context)
 
     override fun getSubtitle(context: Context): String? =
         storage.linuxPath?.let { getStorageSubtitle(it, context) }
+
+    override fun getSecondarySubtitle(context: Context): String? =
+        storage.linuxPath?.takeIf { it != FileSystemRoot.LINUX_PATH }
 
     override fun getStorageProgress(): Float? =
         storage.linuxPath?.let { getStorageProgressFraction(it) }
@@ -210,11 +238,9 @@ private fun getStorageProgressFraction(linuxPath: String): Float? {
 
 private fun getStorageSubtitle(linuxPath: String, context: Context): String? {
     val (totalSpace, freeSpace) = getStorageSpace(linuxPath) ?: return null
-    val freeSpaceString = freeSpace.asFileSize().formatHumanReadable(context)
-    val totalSpaceString = totalSpace.asFileSize().formatHumanReadable(context)
-    return context.getString(
-        R.string.navigation_storage_subtitle_format, freeSpaceString, totalSpaceString
-    )
+    val freeSpaceString = freeSpace.asFileSize().formatIec()
+    val totalSpaceString = totalSpace.asFileSize().formatIec()
+    return "$totalSpaceString, $freeSpaceString Free"
 }
 
 private class AddStorageItem : NavigationItem() {
@@ -253,6 +279,9 @@ private class StandardDirectoryItem(
         get() = standardDirectory.iconRes
 
     override fun getTitle(context: Context): String = standardDirectory.getTitle(context)
+
+    override fun getSubtitle(context: Context): String =
+        getExternalStorageDirectory(standardDirectory.relativePath)
 
     override fun onLongClick(listener: Listener): Boolean {
         listener.launchIntent(StandardDirectoryListActivity::class.createIntent())
@@ -371,9 +400,11 @@ private class BookmarkDirectoryItem(
         get() = bookmarkDirectory.id
 
     @DrawableRes
-    override val iconRes: Int = R.drawable.directory_icon_white_24dp
+    override val iconRes: Int = R.drawable.m3e_bookmark_icon_24dp
 
     override fun getTitle(context: Context): String = bookmarkDirectory.name
+
+    override fun getSubtitle(context: Context): String = bookmarkDirectory.path.toString()
 
     override fun onLongClick(listener: Listener): Boolean {
         listener.launchIntent(
@@ -397,7 +428,12 @@ private class MediaCategoryItem(
         @DrawableRes
         get() = category.iconRes
 
+    override val tileColorRes: Int
+        get() = category.colorRes
+
     override fun getTitle(context: Context): String = context.getString(category.titleRes)
+
+    override fun getSubtitle(context: Context): String = category.contentUriPath
 
     override fun isChecked(listener: Listener): Boolean =
         listener.currentMediaCategory == category

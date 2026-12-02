@@ -421,7 +421,11 @@ class FileListAdapter(
             }
             true
         }
-        val iconRes = file.mimeType.iconRes
+        val iconRes = if (isDirectory && isListLike && iconPackStyle == IconPackStyle.DEFAULT) {
+            R.drawable.m3e_folder_filled_24dp
+        } else {
+            file.mimeType.iconRes
+        }
         holder.iconImage.apply {
             isVisible = true
             if (iconPackStyle != IconPackStyle.DEFAULT) {
@@ -485,11 +489,11 @@ class FileListAdapter(
                 }
             }
         }
+        val hasAppIconBadge = file.appDirectoryPackageName != null
         holder.appIconBadgeImage.apply {
             dispose()
             setImageDrawable(null)
             val appDirectoryPackageName = file.appDirectoryPackageName
-            val hasAppIconBadge = appDirectoryPackageName != null
             isVisible = hasAppIconBadge
             if (hasAppIconBadge) {
                 load(AppIconPackageName(appDirectoryPackageName!!))
@@ -507,36 +511,60 @@ class FileListAdapter(
             } else {
                 null
             }
-            val hasBadge = badgeIconRes != null
-            isVisible = hasBadge
-            if (hasBadge) {
-                setImageResource(badgeIconRes!!)
+            val folderBadgeSpec = if (badgeIconRes == null && !hasAppIconBadge && isDirectory && isListLike) {
+                SegmentedCardHelper.resolveFolderCategoryBadge(file.name)
             } else {
-                setImageDrawable(null)
+                null
+            }
+            when {
+                badgeIconRes != null -> {
+                    isVisible = true
+                    setPadding(0, 0, 0, 0)
+                    setBackgroundResource(R.drawable.badge_background_18dp)
+                    imageTintList = null
+                    setImageResource(badgeIconRes)
+                }
+                folderBadgeSpec != null -> {
+                    isVisible = true
+                    SegmentedCardHelper.applyFolderCategoryBadge(this, folderBadgeSpec)
+                }
+                else -> {
+                    isVisible = false
+                    setImageDrawable(null)
+                }
             }
         }
         holder.nameText.text = file.name
         holder.descriptionText?.text = if (isDirectory) {
-            null
+            val context = holder.descriptionText!!.context
+            attributes.lastModifiedTime().toInstant().formatShort(context)
         } else {
             val context = holder.descriptionText!!.context
             val lastModificationTime = attributes.lastModifiedTime().toInstant()
                 .formatShort(context)
-            val size = attributes.fileSize.formatHumanReadable(context)
+            val size = attributes.fileSize.formatIec()
             val descriptionSeparator = context.getString(R.string.file_item_description_separator)
             listOf(lastModificationTime, size).joinToString(descriptionSeparator)
         }
-        holder.extraDetailsText?.text = if (viewType == FileViewType.DETAILED_LIST) {
+        holder.itemCountText?.apply {
+            val count = file.directoryItemCount
+            if (isDirectory && count != null && !checked) {
+                isVisible = true
+                text = "($count)"
+                setTextColor(
+                    palette?.outlineColor ?: context.getColorByAttr(
+                        com.google.android.material.R.attr.colorOutline
+                    )
+                )
+            } else {
+                isVisible = false
+            }
+        }
+        holder.extraDetailsText?.text = if (viewType == FileViewType.DETAILED_LIST && !isDirectory) {
             val context = holder.extraDetailsText!!.context
             val descriptionSeparator = context.getString(R.string.file_item_description_separator)
-            if (isDirectory) {
-                val lastModificationTime = attributes.lastModifiedTime().toInstant()
-                    .formatShort(context)
-                listOf(file.mimeType.value, lastModificationTime).joinToString(descriptionSeparator)
-            } else {
-                val exactBytes = "${attributes.size()} B"
-                listOf(file.mimeType.value, exactBytes).joinToString(descriptionSeparator)
-            }
+            val exactBytes = "${attributes.size()} B"
+            listOf(file.mimeType.value, exactBytes).joinToString(descriptionSeparator)
         } else {
             null
         }
@@ -659,6 +687,7 @@ class FileListAdapter(
         val badgeImage: ImageView,
         val checkableBadgeImage: ImageView?,
         val selectionCheckImage: ImageView?,
+        val itemCountText: TextView?,
         val nameText: TextView,
         val descriptionText: TextView?,
         val extraDetailsText: TextView?,
@@ -677,6 +706,7 @@ class FileListAdapter(
             binding.badgeImage,
             binding.checkableBadgeImage,
             binding.selectionCheckImage,
+            binding.itemCountText,
             binding.nameText,
             binding.descriptionText,
             null,
@@ -696,6 +726,7 @@ class FileListAdapter(
             binding.badgeImage,
             binding.checkableBadgeImage,
             binding.selectionCheckImage,
+            binding.itemCountText,
             binding.nameText,
             binding.descriptionText,
             binding.extraDetailsText,
@@ -713,6 +744,7 @@ class FileListAdapter(
             binding.thumbnailImage,
             binding.appIconBadgeImage,
             binding.badgeImage,
+            null,
             null,
             null,
             binding.nameText,
@@ -734,6 +766,7 @@ class FileListAdapter(
             binding.badgeImage,
             null,
             null,
+            null,
             binding.nameText,
             null,
             null,
@@ -753,6 +786,7 @@ class FileListAdapter(
             binding.badgeImage,
             binding.checkableBadgeImage,
             binding.selectionCheckImage,
+            null,
             binding.nameText,
             null,
             null,

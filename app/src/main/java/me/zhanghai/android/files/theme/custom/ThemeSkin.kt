@@ -165,6 +165,7 @@ data class ActivePalette(
     @ColorInt val onTertiaryContainerColor: Int,
     @ColorInt val surfaceColor: Int,
     @ColorInt val surfaceContainerLowColor: Int,
+    @ColorInt val surfaceContainerColor: Int,
     @ColorInt val surfaceContainerHighColor: Int,
     @ColorInt val surfaceContainerHighestColor: Int,
     @ColorInt val backgroundColor: Int,
@@ -201,6 +202,9 @@ data class ActivePalette(
             } else {
                 ColorUtils.blendARGB(backgroundColor, surfaceColor, 0.58f)
             }
+            val surfaceContainerColor = ColorUtils.blendARGB(
+                surfaceContainerLowColor, surfaceColor, 0.55f
+            )
             val surfaceContainerHighColor = ColorUtils.blendARGB(
                 ColorUtils.blendARGB(surfaceColor, if (isDark) Color.WHITE else Color.BLACK, if (isDark) 0.06f else 0.04f),
                 primaryColor,
@@ -274,6 +278,7 @@ data class ActivePalette(
                 onTertiaryContainerColor = onTertiaryContainerColor,
                 surfaceColor = surfaceColor,
                 surfaceContainerLowColor = surfaceContainerLowColor,
+                surfaceContainerColor = surfaceContainerColor,
                 surfaceContainerHighColor = surfaceContainerHighColor,
                 surfaceContainerHighestColor = surfaceContainerHighestColor,
                 backgroundColor = backgroundColor,

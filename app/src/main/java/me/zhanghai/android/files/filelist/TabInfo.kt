@@ -19,7 +19,8 @@ private val tabIdGenerator = AtomicLong(System.currentTimeMillis())
 data class TabInfo(
     val id: Long = tabIdGenerator.incrementAndGet(),
     var path: @WriteWith<ParcelableParceler> Path,
-    var title: String? = null
+    var title: String? = null,
+    var isHome: Boolean = false
 ) : Parcelable
 
 @Parcelize

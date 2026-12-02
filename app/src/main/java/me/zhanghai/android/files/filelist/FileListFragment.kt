@@ -125,6 +125,7 @@ import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.createManageAppAllFilesAccessPermissionIntent
 import me.zhanghai.android.files.util.createSendStreamIntent
 import me.zhanghai.android.files.util.createViewIntent
+import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.extraPathList
 import me.zhanghai.android.files.util.fadeToVisibilityUnsafe
@@ -181,6 +182,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private val viewModel by viewModels { { FileListViewModel() } }
 
     private lateinit var binding: Binding
+
+    private val hostListener: HostListener?
+        get() = (parentFragment as? HostListener)
+            ?: (parentFragment?.parentFragment as? HostListener)
+
+    private var isDualPaneMode: Boolean = false
 
     private var navigationFragment: NavigationFragment? = null
 
@@ -242,7 +249,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         } else {
             binding.toolbar.setTitle(R.string.file_list_title)
             binding.toolbar.setNavigationOnClickListener {
-                (parentFragment as? HostListener)?.openNavigationDrawer()
+                hostListener?.openNavigationDrawer()
             }
             menuBinding = MenuBinding.inflate(binding.toolbar.menu, activity.menuInflater)
             menuBinding.viewSortItem.subMenu!!.setGroupDividerEnabledCompat(true)
@@ -310,7 +317,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
         }
         binding.recyclerView.setOnTouchListener { _, _ ->
-            (parentFragment as? HostListener)?.onPaneFocused(this)
+            hostListener?.onPaneFocused(this)
             false
         }
         val itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
@@ -453,6 +460,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 path = Settings.FILE_LIST_DEFAULT_DIRECTORY.valueCompat
             }
             viewModel.resetTo(path)
+            args.initialMediaCategory?.let { viewModel.openMediaCategory(it) }
             if (pickOptions != null) {
                 viewModel.pickOptions = pickOptions
             }
@@ -463,6 +471,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         viewModel.breadcrumbLiveData.observe(viewLifecycleOwner) {
             binding.breadcrumbLayout.setData(it)
+            hostListener?.onHeaderMetadataChanged(this)
         }
         viewModel.viewTypeLiveData.observe(viewLifecycleOwner) { onViewTypeChanged(it) }
         // Live data only calls observeForever() on its sources when it is active, so we have to
@@ -486,6 +495,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             } else {
                 binding.quickFilterEdit.requestFocus()
             }
+            updateHostedChrome()
         }
         viewModel.quickFilterQueryLiveData.observe(viewLifecycleOwner) { updateAdapterFileList() }
         viewModel.quickFilterCategoryLiveData.observe(viewLifecycleOwner) { updateAdapterFileList() }
@@ -499,11 +509,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         viewModel.mediaCategoryLiveData.observe(viewLifecycleOwner) { category ->
             if (category != null) {
                 binding.toolbar.setTitle(category.titleRes)
-                binding.breadcrumbLayout.isVisible = false
             } else {
                 binding.toolbar.setTitle(R.string.file_list_title)
-                binding.breadcrumbLayout.isVisible = true
             }
+            updateHostedChrome()
+            hostListener?.onHeaderMetadataChanged(this)
         }
         viewModel.fileListLiveData.observe(viewLifecycleOwner) { onFileListChanged(it) }
         Settings.FILE_LIST_SHOW_HIDDEN_FILES.observe(viewLifecycleOwner) {
@@ -613,6 +623,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (this::adapter.isInitialized) {
             adapter.notifyDataSetChanged()
         }
+        updateHostedChrome()
     }
 
     override fun onResume() {
@@ -692,7 +703,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         return when (item.itemId) {
             android.R.id.home -> {
                 if (args.isEmbedded) {
-                    (parentFragment as? HostListener)?.openNavigationDrawer()
+                    hostListener?.openNavigationDrawer()
                     return true
                 }
                 binding.drawerLayout?.openDrawer(GravityCompat.START)
@@ -848,7 +859,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun onCurrentPathChanged(path: Path) {
         adapter.currentDirectoryPath = path
-        (parentFragment as? HostListener)?.onTabPathChanged(this, path)
+        hostListener?.onTabPathChanged(this, path)
+        hostListener?.onHeaderMetadataChanged(this)
         updateOverlayToolbar()
         updateBottomToolbar()
     }
@@ -889,6 +901,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (stateful is Success) {
             viewModel.pendingState?.let { layoutManager.onRestoreInstanceState(it) }
         }
+        hostListener?.onHeaderMetadataChanged(this)
     }
 
     private fun getSubtitle(files: List<FileItem>): String {
@@ -1157,6 +1170,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             if (overlayActionMode.isActive) {
                 overlayActionMode.finish()
             }
+            updateHostedChrome()
+            hostListener?.onOverlayActionModeChanged(this, false)
             return
         }
         val pickOptions = viewModel.pickOptions
@@ -1215,6 +1230,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
             })
         }
+        updateHostedChrome()
+        hostListener?.onOverlayActionModeChanged(this, overlayActionMode.isActive)
     }
 
     private fun onOverlayActionModeMenuItemClicked(item: MenuItem): Boolean =
@@ -1264,6 +1281,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun onOverlayActionModeFinished() {
         viewModel.clearSelectedFiles()
+        updateHostedChrome()
+        hostListener?.onOverlayActionModeChanged(this, false)
     }
 
     private fun confirmReplaceFile(file: FileItem, setFileName: Boolean = true) {
@@ -1376,6 +1395,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     if (bottomActionMode.isActive) {
                         bottomActionMode.finish()
                     }
+                    hostListener?.onBottomBarActiveChanged(this, false)
                     return
                 }
             }
@@ -1386,6 +1406,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 if (bottomActionMode.isActive) {
                     bottomActionMode.finish()
                 }
+                hostListener?.onBottomBarActiveChanged(this, false)
                 return
             }
             val areAllFilesArchivePaths = files.all { it.path.isArchivePath }
@@ -1425,6 +1446,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
             })
         }
+        hostListener?.onBottomBarActiveChanged(this, bottomActionMode.isActive)
     }
 
     private fun onBottomToolbarNavigationIconClicked() {
@@ -1471,6 +1493,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (pickOptions == null) {
             viewModel.clearPasteState()
         }
+        hostListener?.onBottomBarActiveChanged(this, false)
     }
 
     private fun pasteFiles(targetDirectory: Path) {
@@ -1986,12 +2009,42 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     @Parcelize
-    class Args(val intent: Intent, val isEmbedded: Boolean = false) : ParcelableArgs
+    class Args(
+        val intent: Intent,
+        val isEmbedded: Boolean = false,
+        val initialMediaCategory: me.zhanghai.android.files.navigation.MediaCategory? = null
+    ) : ParcelableArgs
+
+    private fun updateHostedChrome() {
+        if (!this::binding.isInitialized) return
+        val context = context ?: return
+        val isHostedSinglePane = args.isEmbedded && viewModel.pickOptions == null && !isDualPaneMode
+        if (isHostedSinglePane) {
+            val showOverlay = this::overlayActionMode.isInitialized && overlayActionMode.isActive
+            val showQuickFilter = viewModel.isQuickFilterVisible
+            binding.toolbar.isVisible = false
+            binding.breadcrumbLayout.isVisible = false
+            binding.overlayToolbar.isVisible = showOverlay
+            binding.appBarLayout.isVisible = showOverlay || showQuickFilter
+            binding.speedDialView.isVisible = false
+            val bottomPad = context.dpToDimensionPixelSize(104)
+            if (binding.recyclerView.paddingBottom != bottomPad) {
+                binding.recyclerView.updatePaddingRelative(bottom = bottomPad)
+            }
+        } else {
+            binding.appBarLayout.isVisible = true
+            binding.toolbar.isVisible = true
+            binding.breadcrumbLayout.isVisible = viewModel.mediaCategory == null
+            binding.speedDialView.isVisible = viewModel.pickOptions == null
+        }
+    }
 
     fun setDualPaneEnabled(enabled: Boolean) {
+        isDualPaneMode = enabled
         if (this::adapter.isInitialized) {
             adapter.isDualPaneDragEnabled = enabled
         }
+        updateHostedChrome()
     }
 
     fun setPaneActive(active: Boolean) {
@@ -2006,6 +2059,104 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         openMediaCategory(category)
     }
 
+    fun getHeaderTitle(): String {
+        val context = context ?: return ""
+        val category = viewModel.mediaCategory
+        if (category != null) {
+            return context.getString(category.titleRes)
+        }
+        val path = viewModel.currentPath
+        val navRoot = NavigationRootMapLiveData.value?.get(path)
+        if (navRoot != null) {
+            return navRoot.getName(context)
+        }
+        return path.name.ifEmpty { "/" }
+    }
+
+    fun getHeaderSubtitle(): String {
+        if (!this::binding.isInitialized) return ""
+        return binding.toolbar.subtitle?.toString().orEmpty()
+    }
+
+    fun getBreadcrumbData(): BreadcrumbData? = viewModel.breadcrumbLiveData.value
+
+    fun navigateToBreadcrumb(path: Path) {
+        navigateTo(path)
+    }
+
+    fun getCurrentViewType(): FileViewType = viewModel.viewType
+
+    fun setCurrentViewType(viewType: FileViewType) {
+        viewModel.viewType = viewType
+    }
+
+    fun getCurrentSortOptions(): FileSortOptions = viewModel.sortOptions
+
+    fun setSortByExternal(by: FileSortOptions.By) = viewModel.setSortBy(by)
+
+    fun setSortOrderExternal(order: FileSortOptions.Order) = viewModel.setSortOrder(order)
+
+    fun setSortDirectoriesFirstExternal(first: Boolean) = viewModel.setSortDirectoriesFirst(first)
+
+    fun isViewSortPathSpecificExternal(): Boolean = viewModel.isViewSortPathSpecific
+
+    fun setViewSortPathSpecificExternal(specific: Boolean) {
+        viewModel.isViewSortPathSpecific = specific
+    }
+
+    fun toggleQuickFilter() {
+        viewModel.isQuickFilterVisible = !viewModel.isQuickFilterVisible
+    }
+
+    fun applyQuickFilterQuery(query: String) {
+        viewModel.quickFilterQuery = query
+    }
+
+    fun submitDeepSearch(query: String) {
+        if (query.isEmpty()) {
+            viewModel.isSearchViewExpanded = false
+            viewModel.stopSearching()
+        } else {
+            viewModel.isSearchViewExpanded = true
+            viewModel.searchViewQuery = query
+            viewModel.search(query)
+        }
+    }
+
+    fun stopSearchExternal() {
+        viewModel.isSearchViewExpanded = false
+        viewModel.stopSearching()
+        viewModel.quickFilterQuery = ""
+    }
+
+    fun refreshList() = refresh()
+
+    fun selectAllExternal() = selectAllFiles()
+
+    fun showCreateFolderExternal() = showCreateDirectoryDialog()
+
+    fun showCreateFileExternal() = showCreateFileDialog()
+
+    fun showNavigateToExternal() = showNavigateToPathDialog()
+
+    fun toggleShowHiddenFilesExternal() {
+        setShowHiddenFiles(!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat)
+    }
+
+    fun addCurrentBookmarkExternal() = addBookmark()
+
+    fun createCurrentShortcutExternal() = createShortcut()
+
+    fun openCurrentInTerminalExternal() = openInTerminal()
+
+    fun newTaskExternal() = newTask()
+
+    fun isBottomActionBarActive(): Boolean =
+        this::bottomActionMode.isInitialized && bottomActionMode.isActive
+
+    fun isOverlayActionBarActive(): Boolean =
+        this::overlayActionMode.isInitialized && overlayActionMode.isActive
+
     fun handleBackPressed(): Boolean {
         if (binding.speedDialView.isOpen) {
             binding.speedDialView.close()
@@ -2019,6 +2170,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             viewModel.isQuickFilterVisible = false
             return true
         }
+        if (viewModel.searchState.isSearching) {
+            stopSearchExternal()
+            return true
+        }
         if (viewModel.canNavigateUpBreadcrumb || viewModel.mediaCategory != null) {
             return viewModel.navigateUp()
         }
@@ -2029,6 +2184,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         fun openNavigationDrawer()
         fun onTabPathChanged(fragment: FileListFragment, path: Path)
         fun onPaneFocused(fragment: FileListFragment)
+        fun onHeaderMetadataChanged(fragment: FileListFragment) {}
+        fun onBottomBarActiveChanged(fragment: FileListFragment, active: Boolean) {}
+        fun onOverlayActionModeChanged(fragment: FileListFragment, active: Boolean) {}
     }
 
     private class Binding private constructor(

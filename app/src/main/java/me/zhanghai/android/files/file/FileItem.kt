@@ -18,6 +18,7 @@ import me.zhanghai.android.files.provider.common.AndroidFileTypeDetector
 import me.zhanghai.android.files.provider.common.isHidden
 import me.zhanghai.android.files.provider.common.readAttributes
 import me.zhanghai.android.files.provider.common.readSymbolicLinkByteString
+import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.util.ParcelableParceler
 import java.io.IOException
 import java.text.CollationKey
@@ -31,7 +32,8 @@ data class FileItem(
     val symbolicLinkTarget: String?,
     private val symbolicLinkTargetAttributes: @WriteWith<ParcelableParceler> BasicFileAttributes?,
     val isHidden: Boolean,
-    val mimeType: MimeType
+    val mimeType: MimeType,
+    val directoryItemCount: Int? = null
 ) : Parcelable {
     val attributes: BasicFileAttributes
         get() = symbolicLinkTargetAttributes ?: attributesNoFollowLinks
@@ -51,7 +53,14 @@ fun Path.loadFileItem(): FileItem {
     val isHidden = isHidden
     if (!attributes.isSymbolicLink) {
         val mimeType = AndroidFileTypeDetector.getMimeType(this, attributes).asMimeType()
-        return FileItem(this, nameCollationKey, attributes, null, null, isHidden, mimeType)
+        val dirCount = if (attributes.isDirectory && isLinuxPath) {
+            try {
+                toFile().list()?.size
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+        return FileItem(this, nameCollationKey, attributes, null, null, isHidden, mimeType, dirCount)
     }
     val symbolicLinkTarget = readSymbolicLinkByteString().toString()
     val symbolicLinkTargetAttributes = try {
@@ -60,11 +69,17 @@ fun Path.loadFileItem(): FileItem {
         e.printStackTrace()
         null
     }
-    val mimeType = AndroidFileTypeDetector.getMimeType(
-        this, symbolicLinkTargetAttributes ?: attributes
-    ).asMimeType()
+    val effectiveAttributes = symbolicLinkTargetAttributes ?: attributes
+    val mimeType = AndroidFileTypeDetector.getMimeType(this, effectiveAttributes).asMimeType()
+    val dirCount = if (effectiveAttributes.isDirectory && isLinuxPath) {
+        try {
+            toFile().list()?.size
+        } catch (_: Exception) {
+            null
+        }
+    } else null
     return FileItem(
         this, nameCollationKey, attributes, symbolicLinkTarget, symbolicLinkTargetAttributes,
-        isHidden, mimeType
+        isHidden, mimeType, dirCount
     )
 }

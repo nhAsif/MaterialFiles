@@ -126,7 +126,7 @@ object CustomThemeHelper {
             window.navigationBarColor = Color.TRANSPARENT
             window.decorView.setBackgroundColor(
                 activity.getColorByAttr(
-                    com.google.android.material.R.attr.colorSurfaceContainerLowest
+                    com.google.android.material.R.attr.colorSurface
                 )
             )
             controller.isAppearanceLightStatusBars = !isNight

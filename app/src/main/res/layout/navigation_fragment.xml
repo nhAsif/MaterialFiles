@@ -5,11 +5,80 @@
   ~ All Rights Reserved.
   -->
 
-<me.zhanghai.android.files.navigation.NavigationRecyclerView
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/recyclerView"
-    android:layout_width="wrap_content"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/drawerContainer"
+    android:layout_width="312dp"
     android:layout_height="match_parent"
-    android:clipToPadding="false"
-    android:scrollbarStyle="outsideOverlay"
-    android:scrollbars="vertical" />
+    android:orientation="vertical">
+
+    <!-- M3E Drawer Header -->
+    <LinearLayout
+        android:id="@+id/drawerHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="12dp">
+
+        <LinearLayout
+            android:id="@+id/drawerTitleButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="4dp">
+
+            <ImageView
+                android:id="@+id/drawerDropDownIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/m3e_arrow_drop_down_24dp"
+                app:tint="?colorOnSurfaceVariant" />
+
+            <TextView
+                android:id="@+id/drawerTitleText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="@string/navigation_bookmarks_title"
+                android:textColor="?colorOnSurface"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/drawerCustomizeButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?selectableItemBackgroundBorderless"
+            android:contentDescription="@string/navigation_customize_drawer"
+            android:scaleType="center"
+            android:src="@drawable/sort_icon_control_normal_24dp" />
+    </LinearLayout>
+
+    <me.zhanghai.android.files.navigation.NavigationRecyclerView
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        android:id="@+id/recyclerView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="16dp"
+        android:scrollbarStyle="outsideOverlay"
+        android:scrollbars="vertical" />
+</LinearLayout>

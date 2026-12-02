@@ -11,22 +11,36 @@
     android:id="@+id/itemLayout"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="?listPreferredItemHeightSmall"
     android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:minHeight="52dp"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp">
 
-    <ImageView
-        android:id="@+id/iconImage"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:duplicateParentState="true"
-        android:scaleType="centerCrop" />
+    <FrameLayout
+        android:id="@+id/iconTileContainer"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:duplicateParentState="true">
+
+        <ImageView
+            android:id="@+id/iconImage"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:duplicateParentState="true"
+            android:scaleType="fitCenter"
+            app:tint="@color/m3e_on_cat" />
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/textLayout"
         android:layout_width="0dp"
-        android:layout_weight="1"
         android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
         android:duplicateParentState="true"
         android:orientation="vertical">
 
@@ -36,7 +50,22 @@
             android:layout_height="wrap_content"
             android:duplicateParentState="true"
             android:ellipsize="end"
-            android:maxLines="1" />
+            android:maxLines="1"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/storageProgress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="2dp"
+            android:max="1000"
+            android:visibility="gone"
+            app:indicatorTrackGapSize="0dp"
+            app:trackCornerRadius="3dp"
+            app:trackStopIndicatorSize="0dp"
+            app:trackThickness="6dp" />
 
         <me.zhanghai.android.files.ui.AutoGoneTextView
             android:id="@+id/subtitleText"
@@ -44,18 +73,19 @@
             android:layout_height="wrap_content"
             android:duplicateParentState="true"
             android:ellipsize="end"
-            android:maxLines="1" />
+            android:fontFamily="monospace"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textSize="11sp" />
 
-        <com.google.android.material.progressindicator.LinearProgressIndicator
-            android:id="@+id/storageProgress"
-            android:layout_width="match_parent"
+        <me.zhanghai.android.files.ui.AutoGoneTextView
+            android:id="@+id/secondarySubtitleText"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:max="1000"
-            android:visibility="gone"
-            app:indicatorTrackGapSize="4dp"
-            app:trackCornerRadius="3dp"
-            app:trackStopIndicatorSize="4dp"
-            app:trackThickness="6dp" />
+            android:duplicateParentState="true"
+            android:ellipsize="end"
+            android:fontFamily="monospace"
+            android:maxLines="1"
+            android:textSize="11sp" />
     </LinearLayout>
 </me.zhanghai.android.files.ui.CheckableForegroundLinearLayout>

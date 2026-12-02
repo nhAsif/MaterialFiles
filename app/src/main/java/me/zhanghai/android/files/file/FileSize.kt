@@ -22,6 +22,26 @@ value class FileSize(val value: Long) {
 
     fun formatHumanReadable(context: Context): String =
         Formatter.formatFileSize(context, value)
+
+    fun formatIec(): String {
+        val bytes = value.coerceAtLeast(0L)
+        if (bytes < 1024L) {
+            return "$bytes B"
+        }
+        val units = arrayOf("KiB", "MiB", "GiB", "TiB")
+        var current = bytes.toDouble()
+        var unitIndex = -1
+        while (current >= 1024.0 && unitIndex < units.lastIndex) {
+            current /= 1024.0
+            unitIndex++
+        }
+        val formatted = when {
+            current >= 100.0 -> String.format(java.util.Locale.US, "%.1f", current)
+            current >= 10.0 -> String.format(java.util.Locale.US, "%.2f", current)
+            else -> String.format(java.util.Locale.US, "%.2f", current)
+        }
+        return "$formatted ${units[unitIndex]}"
+    }
 }
 
 fun Long.asFileSize(): FileSize = FileSize(this)

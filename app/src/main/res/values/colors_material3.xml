@@ -10,4 +10,91 @@
     <color name="system_window_scrim_light_material3">#99FFFFFF</color>
     <color name="system_window_scrim_dark_material3">#661F1F1F</color>
     <color name="system_window_scrim_material3">@color/system_window_scrim_light_material3</color>
+
+    <!-- M3E Category Accents -->
+    <color name="m3e_cat_app">#5C6BC0</color>
+    <color name="m3e_cat_audio">#FFA726</color>
+    <color name="m3e_cat_document">#BCAA8C</color>
+    <color name="m3e_cat_image">#00ACC1</color>
+    <color name="m3e_cat_recent">#43A047</color>
+    <color name="m3e_cat_video">#EF5350</color>
+    <color name="m3e_cat_archive">#42A5F5</color>
+    <color name="m3e_cat_trash">#8D6E63</color>
+    <color name="m3e_cat_whatsapp">#25D366</color>
+    <color name="m3e_cat_instagram">#E1306C</color>
+    <color name="m3e_on_cat">#FFFFFF</color>
+
+    <!-- M3E Light Palette -->
+    <color name="m3e_light_primary">#006671</color>
+    <color name="m3e_light_on_primary">#FFFFFF</color>
+    <color name="m3e_light_primary_container">#00818F</color>
+    <color name="m3e_light_on_primary_container">#F7FEFF</color>
+    <color name="m3e_light_secondary">#3F646A</color>
+    <color name="m3e_light_on_secondary">#FFFFFF</color>
+    <color name="m3e_light_secondary_container">#C1EAF1</color>
+    <color name="m3e_light_on_secondary_container">#456A71</color>
+    <color name="m3e_light_tertiary">#8D4A0C</color>
+    <color name="m3e_light_on_tertiary">#FFFFFF</color>
+    <color name="m3e_light_tertiary_container">#AB6225</color>
+    <color name="m3e_light_on_tertiary_container">#FFFBFF</color>
+    <color name="m3e_light_error">#BA1A1A</color>
+    <color name="m3e_light_on_error">#FFFFFF</color>
+    <color name="m3e_light_error_container">#FFDAD6</color>
+    <color name="m3e_light_on_error_container">#93000A</color>
+    <color name="m3e_light_background">#F5FAFB</color>
+    <color name="m3e_light_on_background">#171C1D</color>
+    <color name="m3e_light_surface">#F5FAFB</color>
+    <color name="m3e_light_surface_dim">#D6DBDC</color>
+    <color name="m3e_light_surface_bright">#F5FAFB</color>
+    <color name="m3e_light_surface_container_lowest">#FFFFFF</color>
+    <color name="m3e_light_surface_container_low">#F0F4F5</color>
+    <color name="m3e_light_surface_container">#EAEFF0</color>
+    <color name="m3e_light_surface_container_high">#E4E9EA</color>
+    <color name="m3e_light_surface_container_highest">#DEE3E4</color>
+    <color name="m3e_light_on_surface">#171C1D</color>
+    <color name="m3e_light_surface_variant">#D8E5E7</color>
+    <color name="m3e_light_on_surface_variant">#3D494B</color>
+    <color name="m3e_light_outline">#6D797B</color>
+    <color name="m3e_light_outline_variant">#BCC9CB</color>
+    <color name="m3e_light_inverse_surface">#2C3132</color>
+    <color name="m3e_light_inverse_on_surface">#EDF2F2</color>
+    <color name="m3e_light_inverse_primary">#66D6E7</color>
+
+    <!-- M3E Dark Palette -->
+    <color name="m3e_dark_primary">#66D6E7</color>
+    <color name="m3e_dark_on_primary">#00363D</color>
+    <color name="m3e_dark_primary_container">#1B9FAF</color>
+    <color name="m3e_dark_on_primary_container">#00262B</color>
+    <color name="m3e_dark_secondary">#A6CDD4</color>
+    <color name="m3e_dark_on_secondary">#0B363B</color>
+    <color name="m3e_dark_secondary_container">#284F55</color>
+    <color name="m3e_dark_on_secondary_container">#98BFC6</color>
+    <color name="m3e_dark_tertiary">#FFB782</color>
+    <color name="m3e_dark_on_tertiary">#4F2500</color>
+    <color name="m3e_dark_tertiary_container">#CD7D3E</color>
+    <color name="m3e_dark_on_tertiary_container">#391900</color>
+    <color name="m3e_dark_error">#FFB4AB</color>
+    <color name="m3e_dark_on_error">#690005</color>
+    <color name="m3e_dark_error_container">#93000A</color>
+    <color name="m3e_dark_on_error_container">#FFDAD6</color>
+    <color name="m3e_dark_background">#0F1415</color>
+    <color name="m3e_dark_on_background">#DEE3E4</color>
+    <color name="m3e_dark_surface">#0F1415</color>
+    <color name="m3e_dark_surface_dim">#0F1415</color>
+    <color name="m3e_dark_surface_bright">#353A3B</color>
+    <color name="m3e_dark_surface_container_lowest">#0A0F10</color>
+    <color name="m3e_dark_surface_container_low">#171C1D</color>
+    <color name="m3e_dark_surface_container">#1B2021</color>
+    <color name="m3e_dark_surface_container_high">#262B2C</color>
+    <color name="m3e_dark_surface_container_highest">#303637</color>
+    <color name="m3e_dark_on_surface">#DEE3E4</color>
+    <color name="m3e_dark_surface_variant">#3D494B</color>
+    <color name="m3e_dark_on_surface_variant">#BCC9CB</color>
+    <color name="m3e_dark_outline">#879395</color>
+    <color name="m3e_dark_outline_variant">#3D494B</color>
+    <color name="m3e_dark_inverse_surface">#DEE3E4</color>
+    <color name="m3e_dark_inverse_on_surface">#2C3132</color>
+    <color name="m3e_dark_inverse_primary">#006874</color>
+
+    <color name="m3e_scrim_60">#99000000</color>
 </resources>

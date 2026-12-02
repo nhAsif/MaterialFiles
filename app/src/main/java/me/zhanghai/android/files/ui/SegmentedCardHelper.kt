@@ -11,9 +11,13 @@ import android.graphics.Color
 import android.graphics.drawable.RippleDrawable
 import android.view.View
 import android.widget.ImageView
+import androidx.annotation.ColorRes
+import androidx.annotation.DrawableRes
+import androidx.core.content.ContextCompat
 import com.google.android.material.shape.CornerFamily
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.MimeTypeIcon
 import me.zhanghai.android.files.theme.custom.ActivePalette
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
@@ -32,35 +36,19 @@ object SegmentedCardHelper {
         BOTTOM
     }
 
-    private const val LARGE_RADIUS_DP = 20f
-    private const val SMALL_RADIUS_DP = 6f
+    private const val LARGE_RADIUS_DP = 16f
+    private const val SMALL_RADIUS_DP = 16f
     private const val SELECTED_RADIUS_DP = 24f
-    private const val BADGE_RADIUS_DP = 14f
+    private const val BADGE_RADIUS_DP = 16f
 
     fun buildShapeAppearance(
         context: Context,
         position: GroupPosition,
         isSelected: Boolean
     ): ShapeAppearanceModel {
-        if (isSelected) {
-            val radius = context.dpToDimension(SELECTED_RADIUS_DP)
-            return ShapeAppearanceModel.builder()
-                .setAllCorners(CornerFamily.ROUNDED, radius)
-                .build()
-        }
-        val large = context.dpToDimension(LARGE_RADIUS_DP)
-        val small = context.dpToDimension(SMALL_RADIUS_DP)
-        val (topRadius, bottomRadius) = when (position) {
-            GroupPosition.SINGLE -> large to large
-            GroupPosition.TOP -> large to small
-            GroupPosition.MIDDLE -> small to small
-            GroupPosition.BOTTOM -> small to large
-        }
+        val radius = context.dpToDimension(if (isSelected) SELECTED_RADIUS_DP else LARGE_RADIUS_DP)
         return ShapeAppearanceModel.builder()
-            .setTopLeftCorner(CornerFamily.ROUNDED, topRadius)
-            .setTopRightCorner(CornerFamily.ROUNDED, topRadius)
-            .setBottomLeftCorner(CornerFamily.ROUNDED, bottomRadius)
-            .setBottomRightCorner(CornerFamily.ROUNDED, bottomRadius)
+            .setAllCorners(CornerFamily.ROUNDED, radius)
             .build()
     }
 
@@ -125,7 +113,7 @@ object SegmentedCardHelper {
                 MimeTypeIcon.DIRECTORY -> if (isSelected) {
                     palette.primaryColor to palette.onPrimaryColor
                 } else {
-                    palette.primaryContainerColor to palette.folderBadgeIconColor
+                    palette.surfaceContainerHighestColor to palette.onSurfaceVariantColor
                 }
                 MimeTypeIcon.ARCHIVE ->
                     palette.tertiaryContainerColor to palette.onTertiaryContainerColor
@@ -140,8 +128,8 @@ object SegmentedCardHelper {
                     androidx.appcompat.R.attr.colorPrimary to
                         com.google.android.material.R.attr.colorOnPrimary
                 } else {
-                    com.google.android.material.R.attr.colorPrimaryContainer to
-                        com.google.android.material.R.attr.colorOnPrimaryContainer
+                    com.google.android.material.R.attr.colorSurfaceContainerHighest to
+                        com.google.android.material.R.attr.colorOnSurfaceVariant
                 }
                 MimeTypeIcon.ARCHIVE ->
                     com.google.android.material.R.attr.colorTertiaryContainer to
@@ -205,6 +193,44 @@ object SegmentedCardHelper {
         checkView.imageTintList = ColorStateList.valueOf(
             palette?.onPrimaryColor
                 ?: context.getColorByAttr(com.google.android.material.R.attr.colorOnPrimary)
+        )
+    }
+
+    data class FolderBadgeSpec(
+        @ColorRes val colorRes: Int,
+        @DrawableRes val iconRes: Int
+    )
+
+    fun resolveFolderCategoryBadge(folderName: String): FolderBadgeSpec? =
+        when (folderName.lowercase()) {
+            "alarms", "music", "ringtones", "podcasts", "notifications" ->
+                FolderBadgeSpec(R.color.m3e_cat_audio, R.drawable.audio_icon_white_24dp)
+            "audiobooks" ->
+                FolderBadgeSpec(R.color.m3e_cat_video, R.drawable.document_icon_white_24dp)
+            "dcim", "pictures", "screenshots" ->
+                FolderBadgeSpec(R.color.m3e_cat_video, R.drawable.image_icon_white_24dp)
+            "documents" ->
+                FolderBadgeSpec(R.color.m3e_cat_archive, R.drawable.document_icon_white_24dp)
+            "download", "downloads" ->
+                FolderBadgeSpec(R.color.m3e_cat_recent, R.drawable.m3e_apps_icon_24dp)
+            "movies", "videos" ->
+                FolderBadgeSpec(R.color.m3e_cat_archive, R.drawable.m3e_play_arrow_24dp)
+            else -> null
+        }
+
+    fun applyFolderCategoryBadge(badgeView: ImageView, spec: FolderBadgeSpec) {
+        val context = badgeView.context
+        val circleShape = ShapeAppearanceModel.builder()
+            .setAllCorners(CornerFamily.ROUNDED, context.dpToDimension(999f))
+            .build()
+        badgeView.background = MaterialShapeDrawable(circleShape).apply {
+            fillColor = ColorStateList.valueOf(ContextCompat.getColor(context, spec.colorRes))
+        }
+        val pad = (4 * context.resources.displayMetrics.density).toInt()
+        badgeView.setPadding(pad, pad, pad, pad)
+        badgeView.setImageResource(spec.iconRes)
+        badgeView.imageTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(context, R.color.m3e_on_cat)
         )
     }
 }

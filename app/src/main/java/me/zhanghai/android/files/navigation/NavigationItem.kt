@@ -8,8 +8,10 @@ package me.zhanghai.android.files.navigation
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
+import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import java8.nio.file.Path
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.compat.getDrawableCompat
 
 abstract class NavigationItem {
@@ -20,9 +22,15 @@ abstract class NavigationItem {
     @get:DrawableRes
     protected abstract val iconRes: Int?
 
+    @get:ColorRes
+    open val tileColorRes: Int
+        get() = R.color.m3e_cat_image
+
     abstract fun getTitle(context: Context): String
 
     open fun getSubtitle(context: Context): String? = null
+
+    open fun getSecondarySubtitle(context: Context): String? = null
 
     open fun getStorageProgress(): Float? = null
 
@@ -36,6 +44,9 @@ abstract class NavigationItem {
         val currentPath: Path
         val currentMediaCategory: MediaCategory?
             get() = null
+        val isAtHome: Boolean
+            get() = false
+        fun navigateToHome() {}
         fun navigateTo(path: Path)
         fun navigateToRoot(path: Path)
         fun openMediaCategory(category: MediaCategory) {}

@@ -7,16 +7,50 @@
 
 <resources>
 
-    <style name="Platform.V23.Theme.MaterialFiles.Material3" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
+    <style name="Platform.V23.Theme.MaterialFiles.Material3" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimaryDark">@color/system_window_scrim_material3</item>
         <item name="android:windowLightStatusBar">?isLightTheme</item>
     </style>
     <style name="Platform.Theme.MaterialFiles.Material3" parent="Platform.V23.Theme.MaterialFiles.Material3" />
     <style name="Base.Theme.MaterialFiles.Material3" parent="Platform.Theme.MaterialFiles.Material3">
 
+        <item name="colorPrimary">@color/m3e_light_primary</item>
+        <item name="colorOnPrimary">@color/m3e_light_on_primary</item>
+        <item name="colorPrimaryContainer">@color/m3e_light_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/m3e_light_on_primary_container</item>
+        <item name="colorSecondary">@color/m3e_light_secondary</item>
+        <item name="colorOnSecondary">@color/m3e_light_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/m3e_light_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/m3e_light_on_secondary_container</item>
+        <item name="colorTertiary">@color/m3e_light_tertiary</item>
+        <item name="colorOnTertiary">@color/m3e_light_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/m3e_light_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/m3e_light_on_tertiary_container</item>
+        <item name="colorError">@color/m3e_light_error</item>
+        <item name="colorOnError">@color/m3e_light_on_error</item>
+        <item name="colorErrorContainer">@color/m3e_light_error_container</item>
+        <item name="colorOnErrorContainer">@color/m3e_light_on_error_container</item>
+        <item name="android:colorBackground">@color/m3e_light_background</item>
+        <item name="colorOnBackground">@color/m3e_light_on_background</item>
+        <item name="colorSurface">@color/m3e_light_surface</item>
+        <item name="colorSurfaceDim">@color/m3e_light_surface_dim</item>
+        <item name="colorSurfaceBright">@color/m3e_light_surface_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/m3e_light_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/m3e_light_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/m3e_light_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m3e_light_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m3e_light_surface_container_highest</item>
+        <item name="colorOnSurface">@color/m3e_light_on_surface</item>
+        <item name="colorSurfaceVariant">@color/m3e_light_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/m3e_light_on_surface_variant</item>
+        <item name="colorOutline">@color/m3e_light_outline</item>
+        <item name="colorOutlineVariant">@color/m3e_light_outline_variant</item>
+        <item name="colorSurfaceInverse">@color/m3e_light_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/m3e_light_inverse_on_surface</item>
+        <item name="colorPrimaryInverse">@color/m3e_light_inverse_primary</item>
+
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
-        <item name="android:colorBackground">?colorSurfaceContainerLowest</item>
         <item name="dropDownListViewStyle">@style/Widget.MaterialFiles.ListView.DropDown</item>
         <!-- https://developer.android.com/training/tv/start/start#transition-color -->
         <item name="android:windowAllowEnterTransitionOverlap">true</item>
@@ -43,7 +77,7 @@
         <item name="toolbarStyle">@style/Widget.MaterialFiles.Material3.Toolbar</item>
         <item name="minTouchTargetSize">0dp</item>
 
-        <item name="colorAppBarSurface">?colorSurfaceContainer</item>
+        <item name="colorAppBarSurface">?colorSurface</item>
     </style>
     <style name="Theme.MaterialFiles.Material3" parent="Base.Theme.MaterialFiles.Material3" />
 
